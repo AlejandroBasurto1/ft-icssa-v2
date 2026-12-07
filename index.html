@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0d3b66" />
+  <title>FT ICSSA v2 - Captura Fotográfica de Activos</title>
+  <link rel="manifest" href="manifest.json" />
+  <!-- Librerías para Excel (SheetJS), ZIP (JSZip) y Escáner (html5-qrcode) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    :root {
+      --azul-oscuro: #0d3b66;
+      --azul-medio: #1d5b96;
+      --azul-boton: #9fb1c6;
+      --azul-activo: #1b6ca8;
+      --verde: #2e8b57;
+      --rojo: #9e1b1b;
+      --gris-fondo: #f2f5f9;
+      --borde: #d3dce6;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--gris-fondo); color: #1e293b; padding-bottom: 40px; }
+    .container { max-width: 680px; margin: 0 auto; padding: 12px; }
+    .card { background: #fff; border-radius: 14px; padding: 16px; margin-bottom: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); border: 1px solid var(--borde); }
+    .header { text-align: center; }
+    .badge-top { display: inline-block; background: #e6f4ea; color: #137333; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 20px; margin-bottom: 8px; }
+    .logo-box { font-size: 28px; font-weight: 900; letter-spacing: 6px; color: var(--azul-oscuro); border: 2px solid var(--azul-oscuro); display: inline-block; padding: 6px 18px; border-radius: 8px; margin: 4px 0; }
+    .sub-empresa { font-style: italic; font-size: 13px; color: #334155; font-weight: 600; }
+    h1 { font-size: 19px; color: var(--azul-oscuro); margin: 6px 0 4px; }
+    .sub-info { font-size: 12.5px; color: #64748b; margin: 0; }
+
+    /* Barra de herramientas de catálogo */
+    .db-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; background: #eef4fa; padding: 10px 12px; border-radius: 10px; margin-top: 10px; font-size: 12.5px; }
+    .btn-mini { background: var(--azul-oscuro); color: #fff; border: none; padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .btn-mini.sec { background: #475569; }
+
+    /* Campos y Buscador */
+    label { display: block; font-size: 13.5px; font-weight: 700; color: var(--azul-oscuro); margin: 10px 0 5px; }
+    .req { color: #dc2626; }
+    input[type="text"] { width: 100%; padding: 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 15px; background: #fff; }
+    input[type="text"]:focus { outline: none; border-color: var(--azul-medio); }
+
+    .search-row { display: flex; gap: 8px; align-items: center; }
+    .btn-sna { background: #f59e0b; color: #fff; border: none; border-radius: 10px; padding: 12px 14px; font-weight: 700; font-size: 13px; white-space: nowrap; cursor: pointer; }
+
+    .resultados-lista { border: 1px solid #cbd5e1; border-radius: 10px; max-height: 180px; overflow-y: auto; margin-top: 4px; background: #fff; display: none; }
+    .resultado-item { padding: 10px 12px; border-bottom: 1px solid #f1f5f9; cursor: pointer; font-size: 13.5px; }
+    .resultado-item:hover { background: #eff6ff; }
+    .resultado-item strong { color: var(--azul-oscuro); }
+
+    .ficha-activo { display: none; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 10px 12px; border-radius: 10px; margin-top: 8px; font-size: 13px; color: #166534; }
+
+    .btn-scan { width: 100%; background: var(--azul-oscuro); color: #fff; border: none; padding: 14px; border-radius: 10px; font-size: 14.5px; font-weight: 700; margin-top: 12px; cursor: pointer; letter-spacing: 0.4px; }
+    #reader-container { display: none; margin-top: 10px; border-radius: 10px; overflow: hidden; border: 2px solid var(--azul-oscuro); }
+    .ruta-preview { font-family: monospace; font-size: 12px; color: #475569; background: #f8fafc; padding: 8px 10px; border-radius: 8px; margin-top: 10px; border: 1px dashed #cbd5e1; }
+
+    /* Cuadrícula de 10 posiciones */
+    .info-box { background: #eff6ff; border-left: 4px solid var(--azul-medio); padding: 10px 12px; border-radius: 8px; font-size: 13px; color: #1e3a8a; margin-bottom: 14px; }
+    .grid-fotos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .foto-slot { text-align: center; }
+    .btn-pos { width: 100%; background: var(--azul-boton); color: #fff; border: none; padding: 18px 8px; border-radius: 12px; font-size: 14px; font-weight: 800; letter-spacing: 0.5px; cursor: pointer; transition: 0.2s; position: relative; }
+    .btn-pos.tomada { background: var(--azul-activo); box-shadow: 0 3px 8px rgba(27,108,168,0.3); }
+    .btn-pos .check { display: none; font-size: 12px; margin-top: 4px; font-weight: 600; color: #bbf7d0; }
+    .btn-pos.tomada .check { display: block; }
+    .sigla { font-size: 11.5px; font-weight: 700; color: #475569; margin-top: 4px; }
+    .thumb-preview { width: 100%; height: 68px; object-fit: cover; border-radius: 8px; margin-top: 5px; display: none; border: 1px solid #cbd5e1; }
+
+    .gps-line { font-size: 12.5px; color: #15803d; font-weight: 600; margin-top: 12px; }
+    .contador { font-size: 16px; font-weight: 800; color: var(--azul-oscuro); margin: 14px 0 10px; }
+
+    .btn-guardar { width: 100%; background: #8ecae6; color: #0f172a; border: none; padding: 15px; border-radius: 10px; font-size: 14.5px; font-weight: 800; cursor: pointer; margin-bottom: 10px; }
+    .btn-guardar.listo { background: var(--verde); color: #fff; }
+    .btn-limpiar { width: 100%; background: var(--rojo); color: #fff; border: none; padding: 14px; border-radius: 10px; font-size: 14.5px; font-weight: 800; cursor: pointer; }
+
+    .footer { background: var(--azul-oscuro); color: #fff; text-align: center; padding: 18px 12px; border-radius: 12px; margin-top: 14px; font-size: 13.5px; }
+    .footer strong { font-size: 16px; display: block; margin: 3px 0; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- ENCABEZADO -->
+  <div class="card header">
+    <div class="badge-top">FT ICSSA v2 · Buscador + Escáner + GPS</div><br>
+    <div class="logo-box">I C S S A</div>
+    <div class="sub-empresa">Ingeniería Costos y Servicios S. A. de C. V.</div>
+    <h1>CAPTURA FOTOGRÁFICA DE ACTIVOS</h1>
+    <p class="sub-info">Área y Subárea obligatorias. Busca en base, escanea o asigna SNA.</p>
+
+    <!-- Cargar Catálogo Excel -->
+    <div class="db-bar">
+      <span id="db-status">📦 Catálogo: <strong>0 activos cargados</strong></span>
+      <div>
+        <input type="file" id="excel-input" accept=".xlsx,.xls,.csv" style="display:none" />
+        <button class="btn-mini" onclick="document.getElementById('excel-input').click()">📂 Cargar Excel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BUSCADOR Y ESCÁNER -->
+  <div class="card">
+    <label>1. Centro de costos / Área <span class="req">*</span></label>
+    <input type="text" id="centro-costos" placeholder="Ej. Colonia Los Pinos" oninput="actualizarRuta()" />
+
+    <label>2. Subárea / Subcarpeta <span class="req">*</span></label>
+    <input type="text" id="subarea" placeholder="Ej. Casa 01" oninput="actualizarRuta()" />
+
+    <label>3. Buscar o capturar Número de activo <span class="req">*</span></label>
+    <div class="search-row">
+      <input type="text" id="num-activo" placeholder="Buscar por placa, serie, descripción o SNA..." oninput="buscarEnCatalogo(this.value)" />
+      <button type="button" class="btn-sna" onclick="generarSNA()">+ SNA</button>
+    </div>
+
+    <!-- Lista desplegable de resultados -->
+    <div id="resultados-lista" class="resultados-lista"></div>
+
+    <!-- Ficha encontrada -->
+    <div id="ficha-activo" class="ficha-activo"></div>
+
+    <!-- Botón de Escaneo -->
+    <button type="button" class="btn-scan" id="btn-toggle-scan" onclick="toggleScanner()">
+      📷 ESCANEAR CÓDIGO DE BARRAS / QR
+    </button>
+    <div id="reader-container">
+      <div id="reader" style="width:100%"></div>
+    </div>
+
+    <div class="ruta-preview" id="ruta-preview">
+      FOTOS ICSSA / AREA / SUBAREA / ACTIVO-POS.jpg
+    </div>
+  </div>
+
+  <!-- 10 POSICIONES DE CAPTURA -->
+  <div class="card">
+    <div class="info-box">
+      <strong>Las 10 posiciones son opcionales.</strong> Toca cualquier botón para abrir la cámara; la foto se renombra y comprime automáticamente.
+    </div>
+
+    <div class="grid-fotos" id="grid-fotos"></div>
+
+    <div class="gps-line" id="gps-status">📡 Obteniendo ubicación GPS...</div>
+    <div class="contador" id="contador-fotos">Fotos del activo actual: 0/10</div>
+
+    <button type="button" class="btn-guardar" id="btn-guardar" onclick="guardarYExportarActivo()">
+      GUARDAR / EXPORTAR ACTIVO (ZIP + EXCEL)
+    </button>
+    <button type="button" class="btn-limpiar" onclick="nuevoActivo()">
+      LIMPIAR / SIGUIENTE ACTIVO
+    </button>
+  </div>
+
+  <!-- RESUMEN DE SESIÓN -->
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <strong>Trabajo de esta sesión</strong>
+        <div id="resumen-sesion" style="font-size:13px; color:#475569; margin-top:4px;">
+          0 activos guardados · 0 fotos capturadas
+        </div>
+      </div>
+      <button class="btn-mini sec" onclick="descargarReporteGlobalExcel()">📊 Excel Global</button>
+    </div>
+  </div>
+
+  <div class="footer">
+    Herramienta creada por
+    <strong>Alejandro Basurto</strong>
+    2026
+  </div>
+</div>
+
+<input type="file" id="camara-input" accept="image/*" capture="environment" style="display:none" />
+
+<script>
+  const POSICIONES = [
+    { codigo: 'ACT', nombre: 'ACTIVO' },
+    { codigo: 'FTE', nombre: 'FRENTE' },
+    { codigo: 'POS', nombre: 'POSTERIOR' },
+    { codigo: 'IZQ', nombre: 'IZQUIERDO' },
+    { codigo: 'DER', nombre: 'DERECHO' },
+    { codigo: 'LIB', nombre: 'LIBRE' },
+    { codigo: 'VAR', nombre: 'VARIAS' },
+    { codigo: 'OTR', nombre: 'OTRA' },
+    { codigo: 'DET', nombre: 'DETALLE' },
+    { codigo: 'PAN', nombre: 'PANORÁMICA' }
+  ];
+
+  let catalogo = JSON.parse(localStorage.getItem('icssa_catalogo') || '[]');
+  let historial = JSON.parse(localStorage.getItem('icssa_historial') || '[]');
+  let contadorSNA = parseInt(localStorage.getItem('icssa_sna') || '1', 10);
+  let fotosActuales = {};
+  let posicionSeleccionada = null;
+  let coordsActuales = 'Sin GPS';
+  let html5QrCode = null;
+  let escaneando = false;
+
+  // Inicializar botones de posiciones
+  const grid = document.getElementById('grid-fotos');
+  POSICIONES.forEach(p => {
+    const div = document.createElement('div');
+    div.className = 'foto-slot';
+    div.innerHTML = `
+      <button type="button" class="btn-pos" id="btn-${p.codigo}" onclick="abrirCamara('${p.codigo}')">
+        ${p.nombre}
+        <div class="check" id="chk-${p.codigo}">✓ Capturada</div>
+      </button>
+      <div class="sigla">${p.codigo}</div>
+      <img id="img-${p.codigo}" class="thumb-preview" />
+    `;
+    grid.appendChild(div);
+  });
+
+  actualizarEstadoUI();
+
+  // GPS en tiempo real
+  if ('geolocation' in navigator) {
+    navigator.geolocation.watchPosition(
+      pos => {
+        coordsActuales = `${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`;
+        document.getElementById('gps-status').textContent = `GPS autorizado · ${coordsActuales}`;
+      },
+      () => {
+        document.getElementById('gps-status').textContent = '⚠️ Activa el GPS del teléfono para georreferenciar';
+      },
+      { enableHighAccuracy: true }
+    );
+  }
+
+  // Cargar Excel de catálogo
+  document.getElementById('excel-input').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+      const wb = XLSX.read(evt.target.result, { type: 'binary' });
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+      catalogo = rows.map(r => {
+        const vals = Object.values(r);
+        return {
+          activo: String(r['Activo'] || r['ACTIVO'] || r['Numero'] || vals[0] || '').trim(),
+          descripcion: String(r['Descripcion'] || r['DESCRIPCION'] || vals[1] || '').trim(),
+          serie: String(r['Serie'] || r['SERIE'] || vals[2] || '').trim(),
+          area: String(r['Area'] || r['AREA'] || r['Centro de costos'] || vals[3] || '').trim(),
+          subarea: String(r['Subarea'] || r['SUBAREA'] || vals[4] || '').trim()
+        };
+      }).filter(x => x.activo !== '');
+      localStorage.setItem('icssa_catalogo', JSON.stringify(catalogo));
+      actualizarEstadoUI();
+      alert(`Se cargaron ${catalogo.length} activos al buscador offline.`);
+    };
+    reader.readAsBinaryString(file);
+  });
+
+  // Buscador en catálogo
+  function buscarEnCatalogo(texto) {
+    actualizarRuta();
+    const lista = document.getElementById('resultados-lista');
+    const q = texto.trim().toLowerCase();
+    if (!q || catalogo.length === 0) {
+      lista.style.display = 'none';
+      return;
+    }
+    const coincidencias = catalogo.filter(item =>
+      item.activo.toLowerCase().includes(q) ||
+      item.descripcion.toLowerCase().includes(q) ||
+      item.serie.toLowerCase().includes(q)
+    ).slice(0, 15);
+
+    if (coincidencias.length === 0) {
+      lista.style.display = 'none';
+      return;
+    }
+
+    lista.innerHTML = coincidencias.map(item => `
+      <div class="resultado-item" onclick='seleccionarActivo(${JSON.stringify(item).replace(/'/g, "&#39;")})'>
+        <strong>${item.activo}</strong> · ${item.descripcion || 'Sin descripción'}<br>
+        <small style="color:#64748b">Serie: ${item.serie || 'N/A'} | ${item.area} / ${item.subarea}</small>
+      </div>
+    `).join('');
+    lista.style.display = 'block';
+  }
+
+  function seleccionarActivo(item) {
+    document.getElementById('num-activo').value = item.activo;
+    if (item.area) document.getElementById('centro-costos').value = item.area;
+    if (item.subarea) document.getElementById('subarea').value = item.subarea;
+    document.getElementById('resultados-lista').style.display = 'none';
+
+    const ficha = document.getElementById('ficha-activo');
+    ficha.innerHTML = `✅ <strong>Activo en catálogo:</strong> ${item.descripcion || item.activo} (Serie: ${item.serie || 'S/N'})`;
+    ficha.style.display = 'block';
+    actualizarRuta();
+  }
+
+  // Consecutivo SNA sin placa
+  function generarSNA() {
+    const code = `SNA-${String(contadorSNA).padStart(4, '0')}`;
+    document.getElementById('num-activo').value = code;
+    document.getElementById('ficha-activo').innerHTML = `🏷️ Asignado consecutivo sin placa: <strong>${code}</strong>`;
+    document.getElementById('ficha-activo').style.display = 'block';
+    actualizarRuta();
+  }
+
+  // Escáner de Código de Barras y QR
+  function toggleScanner() {
+    const cont = document.getElementById('reader-container');
+    const btn = document.getElementById('btn-toggle-scan');
+    if (escaneando) {
+      html5QrCode.stop().then(() => {
+        cont.style.display = 'none';
+        btn.textContent = '📷 ESCANEAR CÓDIGO DE BARRAS / QR';
+        escaneando = false;
+      });
+      return;
+    }
+
+    cont.style.display = 'block';
+    btn.textContent = '✖ CERRAR ESCÁNER';
+    escaneando = true;
+    html5QrCode = new Html5Qrcode("reader");
+    html5QrCode.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: { width: 250, height: 150 } },
+      (decodedText) => {
+        const limpio = decodedText.trim();
+        document.getElementById('num-activo').value = limpio;
+        html5QrCode.stop().then(() => {
+          cont.style.display = 'none';
+          btn.textContent = '📷 ESCANEAR CÓDIGO DE BARRAS / QR';
+          escaneando = false;
+        });
+
+        const encontrado = catalogo.find(x => x.activo.toLowerCase() === limpio.toLowerCase());
+        if (encontrado) {
+          seleccionarActivo(encontrado);
+        } else {
+          const ficha = document.getElementById('ficha-activo');
+          ficha.innerHTML = `🆕 Código escaneado: <strong>${limpio}</strong> (No estaba en catálogo, listo para alta)`;
+          ficha.style.display = 'block';
+          actualizarRuta();
+        }
+      },
+      () => {}
+    ).catch(err => {
+      alert('No se pudo abrir la cámara. Verifica permisos en el navegador.');
+      cont.style.display = 'none';
+      escaneando = false;
+    });
+  }
+
+  function limpiarNombre(txt) {
+    return (txt || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_').toUpperCase();
+  }
+
+  function actualizarRuta() {
+    const area = limpiarNombre(document.getElementById('centro-costos').value) || 'AREA';
+    const sub = limpiarNombre(document.getElementById('subarea').value) || 'SUBAREA';
+    const act = limpiarNombre(document.getElementById('num-activo').value) || 'ACTIVO';
+    document.getElementById('ruta-preview').textContent = `FOTOS ICSSA / ${area} / ${sub} / ${sub}-${act}-POS.jpg`;
+  }
+
+  function abrirCamara(codigo) {
+    const area = document.getElementById('centro-costos').value.trim();
+    const sub = document.getElementById('subarea').value.trim();
+    const act = document.getElementById('num-activo').value.trim();
+    if (!area || !sub || !act) {
+      alert('Completa Área, Subárea y Número de activo antes de tomar fotos.');
+      return;
+    }
+    posicionSeleccionada = codigo;
+    document.getElementById('camara-input').click();
+  }
+
+  document.getElementById('camara-input').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (!file || !posicionSeleccionada) return;
+
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+      const img = new Image();
+      img.onload = function() {
+        const canvas = document.createElement('canvas');
+        const maxW = 1600;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        fotosActuales[posicionSeleccionada] = dataUrl;
+
+        document.getElementById(`btn-${posicionSeleccionada}`).classList.add('tomada');
+        const thumb = document.getElementById(`img-${posicionSeleccionada}`);
+        thumb.src = dataUrl;
+        thumb.style.display = 'block';
+
+        const total = Object.keys(fotosActuales).length;
+        document.getElementById('contador-fotos').textContent = `Fotos del activo actual: ${total}/10`;
+        if (total > 0) document.getElementById('btn-guardar').classList.add('listo');
+      };
+      img.src = evt.target.result;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  });
+
+  async function guardarYExportarActivo() {
+    const areaRaw = document.getElementById('centro-costos').value.trim();
+    const subRaw = document.getElementById('subarea').value.trim();
+    const actRaw = document.getElementById('num-activo').value.trim();
+    const codigos = Object.keys(fotosActuales);
+
+    if (!areaRaw || !subRaw || !actRaw) {
+      alert('Área, Subárea y Número de activo son obligatorios.');
+      return;
+    }
+    if (codigos.length === 0) {
+      alert('Toma al menos 1 fotografía antes de guardar.');
+      return;
+    }
+
+    const area = limpiarNombre(areaRaw);
+    const sub = limpiarNombre(subRaw);
+    const act = limpiarNombre(actRaw);
+
+    const zip = new JSZip();
+    const folder = zip.folder(`${area}/${sub}`);
+    const nombresGenerados = [];
+
+    codigos.forEach(pos => {
+      const fileName = `${sub}-${act}-${pos}.jpg`;
+      nombresGenerados.push(fileName);
+      const base64Data = fotosActuales[pos].split(',')[1];
+      folder.file(fileName, base64Data, { base64: true });
+    });
+
+    if (actRaw.startsWith('SNA-')) {
+      contadorSNA++;
+      localStorage.setItem('icssa_sna', contadorSNA);
+    }
+
+    historial.push({
+      Fecha_Hora: new Date().toLocaleString('es-MX'),
+      Area: areaRaw,
+      Subarea: subRaw,
+      Activo: actRaw,
+      GPS: coordsActuales,
+      Total_Fotos: codigos.length,
+      Archivos: nombresGenerados.join(', ')
+    });
+    localStorage.setItem('icssa_historial', JSON.stringify(historial));
+    actualizarEstadoUI();
+
+    const blob = await zip.generateAsync({ type: 'blob' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${sub}-${act}.zip`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function nuevoActivo() {
+    fotosActuales = {};
+    document.getElementById('num-activo').value = '';
+    document.getElementById('ficha-activo').style.display = 'none';
+    document.getElementById('contador-fotos').textContent = 'Fotos del activo actual: 0/10';
+    document.getElementById('btn-guardar').classList.remove('listo');
+    POSICIONES.forEach(p => {
+      document.getElementById(`btn-${p.codigo}`).classList.remove('tomada');
+      const thumb = document.getElementById(`img-${p.codigo}`);
+      thumb.src = '';
+      thumb.style.display = 'none';
+    });
+    actualizarRuta();
+  }
+
+  function descargarReporteGlobalExcel() {
+    if (historial.length === 0) {
+      alert('Aún no hay activos guardados en esta sesión.');
+      return;
+    }
+    const ws = XLSX.utils.json_to_sheet(historial);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Levantamiento_ICSSA');
+    XLSX.writeFile(wb, `Reporte_ICSSA_${new Date().toISOString().slice(0,10)}.xlsx`);
+  }
+
+  function actualizarEstadoUI() {
+    document.getElementById('db-status').innerHTML = `📦 Catálogo: <strong>${catalogo.length} activos cargados</strong>`;
+    const totalFotos = historial.reduce((acc, x) => acc + x.Total_Fotos, 0);
+    document.getElementById('resumen-sesion').textContent = `${historial.length} activos guardados · ${totalFotos} fotos capturadas`;
+  }
+</script>
+</body>
+</html>
