@@ -1338,7 +1338,42 @@
         } catch (e) {}
       }
 
-      alert(`Activo ${activoActual} (${estatusCalc}) ${msgNube}.`);
+      const codigoGuardado = activoActual;
+      alert(`Activo ${codigoGuardado} (${estatusCalc}) ${msgNube}.`);
+      limpiarCamposCaptura();
+    }
+
+    function limpiarCamposCaptura() {
+      activoActual = "";
+      fotosCapturadas = {};
+      posicionEnCaptura = "ACT";
+
+      const inpBuscar = document.getElementById("inp-buscar");
+      if (inpBuscar) inpBuscar.value = "";
+
+      const detalleEl = document.getElementById("detalle-activo-encontrado");
+      if (detalleEl) detalleEl.innerHTML = "";
+
+      const avisoPrevio = document.getElementById("aviso-previo");
+      if (avisoPrevio) {
+        avisoPrevio.classList.add("hidden");
+        avisoPrevio.innerHTML = "";
+      }
+
+      const badgeEl = document.getElementById("badge-activo");
+      if (badgeEl) badgeEl.textContent = "Sin seleccionar";
+
+      ["inp-desc", "inp-calle", "inp-num", "inp-mzlote", "inp-comentarios"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+
+      if (typeof renderizarGridFotos === "function") {
+        renderizarGridFotos();
+      }
+      if (inpBuscar) {
+        inpBuscar.focus();
+      }
     }
 
     function cambiarTab(tab, btn) {

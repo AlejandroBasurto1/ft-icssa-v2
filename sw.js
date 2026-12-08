@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ft-icssa-v2-cache-v18';
+const CACHE_NAME = 'ft-icssa-v2-cache-v19';
 const ASSETS = [
   './index.html',
   './manifest.json',
