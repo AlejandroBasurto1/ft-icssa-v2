@@ -215,29 +215,29 @@
       </div>
 
       <div class="card">
-        <div class="card-title">1. Jerarquía Operativa y Búsqueda (Centro de Costos / Área → Sub-área)</div>
+        <div class="card-title">1. Jerarquía Operativa y Búsqueda (Centro de Costos → Sub-área)</div>
         <div style="font-size:0.76rem; color:var(--muted); margin-bottom:8px;">
-          1) Selecciona o agrega el <b>Centro de Costos / Área</b> de la base, 2) escribe en <b>Sub-área</b> si es casa, traila, departamento y número, y 3) usa <b>Buscar</b>, <b>Escanear</b> o <b>+ Sin Núm. Activo</b>.
+          1) Selecciona el <b>Centro de Costos</b> (colonia agregada o de la base) o usa <b>+ CC</b> para agregar colonia y concepto; 2) escribe en <b>Sub-área</b> si es casa, traila, departamento, etc.; 3) usa <b>Buscar</b>, <b>Escanear</b> o <b>+ SNA</b>.
         </div>
 
         <div class="grid-2" style="margin-bottom:10px;">
           <div>
-            <label style="font-size:0.78rem; font-weight:700;">1) Centro de Costos / Área <span class="req">*</span></label>
+            <label style="font-size:0.78rem; font-weight:700;">1) Centro de Costos <span class="req">*</span></label>
             <div style="display:flex; gap:6px;">
               <select id="inp-area" onchange="actualizarPrefijoSNA()">
-                <option value="">-- Seleccionar Centro de Costos --</option>
-                <option value="COLONIA LA CARIDAD">COLONIA LA CARIDAD (CC)</option>
-                <option value="COLONIA EL ABANICO">COLONIA EL ABANICO (CA)</option>
-                <option value="COLONIA EL GLOBO">COLONIA EL GLOBO (CG)</option>
-                <option value="COLONIA SATELITE">COLONIA SATELITE (CS)</option>
-                <option value="COLONIA EL RANCHITO">COLONIA EL RANCHITO (CR)</option>
+                <option value="">-- Seleccionar Colonia / Centro de Costos --</option>
+                <option value="COLONIA LA CARIDAD">COLONIA LA CARIDAD</option>
+                <option value="COLONIA EL ABANICO">COLONIA EL ABANICO</option>
+                <option value="COLONIA EL GLOBO">COLONIA EL GLOBO</option>
+                <option value="COLONIA SATELITE">COLONIA SATELITE</option>
+                <option value="COLONIA EL RANCHITO">COLONIA EL RANCHITO</option>
               </select>
               <button type="button" class="btn btn-blue" style="width:auto; padding:8px 10px; font-size:0.8rem;" onclick="agregarCentroCostosArea()">+ CC</button>
             </div>
           </div>
           <div>
-            <label style="font-size:0.78rem; font-weight:700;">2) Sub-área (Casa, Traila, Depto y Núm.) <span class="req">*</span></label>
-            <input type="text" id="inp-subarea" placeholder="Ej: Casa 23, Traila 4, Depto 102" oninput="actualizarPrefijoSNA()" />
+            <label style="font-size:0.78rem; font-weight:700;">2) Sub-área <span class="req">*</span></label>
+            <input type="text" id="inp-subarea" placeholder="Escribe Casa, Traila, Departamento, etc." oninput="actualizarPrefijoSNA()" />
           </div>
         </div>
 
@@ -253,15 +253,15 @@
           </div>
         </div>
 
-        <label style="font-size:0.78rem; font-weight:700;">3) Número de Activo / Inventario</label>
+        <label style="font-size:0.78rem; font-weight:700;">3) Buscar Activo (Núm. Inventario o Código)</label>
         <div class="search-row">
-          <input type="text" id="inp-buscar" placeholder="Escribe el número de activo (ej. 01-11000604 o CG-SNA-0001)" onkeydown="if(event.key==='Enter'){event.preventDefault();buscarActivoManual();}" />
+          <input type="text" id="inp-buscar" placeholder="Ej: 01-11000976 o CG-SNA-0001" onkeydown="if(event.key==='Enter'){event.preventDefault();buscarActivoManual();}" />
           <button type="button" class="btn btn-navy" style="padding:11px 14px; white-space:nowrap;" onclick="buscarActivoManual()">Buscar</button>
           <button type="button" class="btn btn-blue" style="padding:11px 12px; white-space:nowrap;" onclick="abrirEscaner()">Escanear</button>
-          <button type="button" class="btn btn-amber" style="padding:11px 12px; white-space:nowrap;" onclick="generarFolioSNA()">+ Sin Núm. Activo</button>
+          <button type="button" class="btn btn-amber" style="padding:11px 12px; white-space:nowrap;" onclick="generarFolioSNA()">+ SNA</button>
         </div>
         <div id="detalle-activo-encontrado" style="margin-top:8px; padding:8px 10px; border-radius:8px; background:var(--bg); border:1px solid var(--border); font-size:0.8rem; color:var(--muted);">
-          Ingresa el número de activo y pulsa <b>Buscar</b> para desplegar la información abajo, o usa <b>Escanear</b> / <b>+ Sin Núm. Activo</b>.
+          Escribe o escanea el número de activo y pulsa <b>Buscar</b> para desplegar su información abajo, o pulsa <b>+ SNA</b> para generar el folio automático (ej. <b>CG-SNA-0001</b>).
         </div>
       </div>
 
@@ -270,11 +270,11 @@
         <div id="aviso-previo" class="alert-previo hidden"></div>
 
         <div class="field-group">
-          <label>Tipo de Activo</label>
+          <label>Tipo de Activo (Habitacional, Terreno, Industrial u otro concepto)</label>
           <div style="display:flex; gap:6px;">
             <select id="inp-tipo">
-              <option value="Terreno">Terreno</option>
               <option value="Habitacional">Habitacional</option>
+              <option value="Terreno">Terreno</option>
               <option value="Industrial">Industrial</option>
             </select>
             <button type="button" class="btn btn-blue" style="width:auto; padding:8px 10px; font-size:0.8rem;" onclick="agregarTipoActivo()">+ Concepto</button>
@@ -773,36 +773,25 @@
     }
 
     function obtenerCodigoPrefijoSNA(areaTexto, subareaTexto) {
-      const ignorar = new Set(["DE", "DEL", "LA", "LAS", "EL", "LOS", "Y", "EN", "A", "AL", "01", "02", "03"]);
       const limpiar = (txt) => (txt || "")
         .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
         .toUpperCase()
-        .replace(/[^A-Z0-9\s-]/g, " ")
+        .replace(/[^A-Z0-9\s]/g, " ")
         .trim();
 
-      const aClean = limpiar(areaTexto);
-      const sClean = limpiar(subareaTexto);
-
-      // Si ya viene con código explícito tipo "PF - Planta Fundición" o "CC - Colonia La Caridad"
-      const matchCodigo = aClean.match(/^([A-Z]{2,4})\s*-/);
-      if (matchCodigo) return matchCodigo[1];
-
-      // Extraer iniciales significativas de Centro de Costos / Área (ej. "Colonia El Globo" -> "CG")
-      const palabrasArea = aClean.split(/\s+/).filter(w => w && !ignorar.has(w) && !/^\d+$/.test(w));
-      let sigArea = "";
+      const palabrasArea = limpiar(areaTexto).split(/\s+/).filter(w => /^[A-Z]/.test(w));
       if (palabrasArea.length >= 2) {
-        sigArea = palabrasArea[0][0] + palabrasArea[1][0];
-      } else if (palabrasArea.length === 1) {
-        sigArea = palabrasArea[0].slice(0, 2);
+        return palabrasArea.map(w => w[0]).join("");
+      }
+      if (palabrasArea.length === 1) {
+        return palabrasArea[0].slice(0, 2);
       }
 
-      // Si no se escribió Área aún, tomar iniciales del Departamento / Sub-área
-      if (!sigArea && sClean) {
-        const palabrasSub = sClean.split(/\s+/).filter(w => w && !ignorar.has(w));
-        sigArea = palabrasSub.map(w => w[0]).join("").slice(0, 3) || "SNA";
+      const palabrasSub = limpiar(subareaTexto).split(/\s+/).filter(w => /^[A-Z]/.test(w));
+      if (palabrasSub.length >= 1) {
+        return palabrasSub.map(w => w[0]).join("").slice(0, 3);
       }
-
-      return sigArea || "IC";
+      return "SNA";
     }
 
     function actualizarPrefijoSNA() {
@@ -812,7 +801,7 @@
       const sig = (contadoresLocalesSNA[prefijo] || 0) + 1;
       const ejemplo = `${prefijo}-SNA-${String(sig).padStart(4, "0")}`;
       const inpBuscar = document.getElementById("inp-buscar");
-      if (inpBuscar) inpBuscar.placeholder = `Ej: 01-11001234 o ${ejemplo}`;
+      if (inpBuscar) inpBuscar.placeholder = `Ej: 01-11000976 o ${ejemplo}`;
     }
 
     function seleccionarSinNumeroActivo(btn) {
@@ -886,16 +875,20 @@
     })();
 
     function agregarCentroCostosArea() {
-      const nombreCC = prompt("Nombre del Centro de Costos / Área (ej. COLONIA NUEVA):");
+      const nombreCC = prompt("Nombre del Centro de Costos / Colonia (ej. COLONIA GLOBO):");
       if (!nombreCC) return;
       const cleanCC = nombreCC.trim().toUpperCase();
       if (!cleanCC) return;
+      const concepto = prompt("Indica si es Habitacional, Terreno, Industrial u otro concepto:");
+      if (concepto && concepto.trim()) {
+        asegurarOpcionSelect("inp-tipo", concepto.trim(), concepto.trim());
+      }
       asegurarOpcionSelect("inp-area", cleanCC, cleanCC);
       actualizarPrefijoSNA();
     }
 
     function agregarTipoActivo() {
-      const concepto = prompt("Nuevo concepto de Tipo de Activo (ej. Vehículo, Maquinaria, Oficina):");
+      const concepto = prompt("Escribe el concepto de Tipo de Activo (Habitacional, Terreno, Industrial u otro):");
       if (!concepto) return;
       const cleanTipo = concepto.trim();
       if (!cleanTipo) return;
