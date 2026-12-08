@@ -369,7 +369,15 @@
     <!-- PANTALLA 2 (USUARIO Y SUPERVISOR): MAPA -->
     <section id="tab-mapa" class="container hidden">
       <div class="card">
-        <div class="card-title">Mapa de Avance en Vivo (Mexcobre)</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+          <div class="card-title" style="margin:0;">Mapa de Avance en Vivo (Mexcobre)</div>
+          <button type="button" id="btn-localizar-mapa" class="btn btn-blue" style="width:auto; padding:8px 12px; font-size:0.82rem;" onclick="localizarMiUbicacionEnMapa()">
+            📍 Localizarme (Mi Ubicación)
+          </button>
+        </div>
+        <div id="lbl-mi-ubicacion-mapa" style="font-size:0.76rem; color:var(--muted); margin-bottom:6px;">
+          Toca <b>📍 Localizarme</b> para ver el punto exacto donde estás parado.
+        </div>
         <div style="display:flex; gap:12px; flex-wrap:wrap; font-size:0.78rem; font-weight:700; margin-bottom:8px;">
           <span style="color:#4ade80;">● Verde claro: Localizados / Geolocalizados</span>
           <span style="color:#eab308;">● Amarillo: Iniciado sin terminar</span>
@@ -620,10 +628,25 @@
       } catch (e) {}
     }
 
+    function obtenerFechaLocalYYYYMMDD() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function autoActivarCarpetaMovilPorFecha() {
+      const fechaHoy = obtenerFechaLocalYYYYMMDD();
+      const nombreAuto = `FT ICSSA ${fechaHoy}`;
+      nombreCarpetaBackup = nombreAuto;
+      backupConfigurado = true;
+      marcarBackupListo(`Carpeta automática activa en Archivos / Descargas: "${nombreAuto}" (creada por fecha para iPhone, iPad y Android + Bóveda local).`);
+    }
+
     async function configurarCarpetaBackup() {
-      const fechaHoy = new Date().toISOString().slice(0, 10);
-      const usr = sesionActual ? sesionActual.nombre.replace(/\s+/g, "_") : "ICSSA";
-      const nombreSugerido = `Backup_ICSSA_${usr}_${fechaHoy}`;
+      const fechaHoy = obtenerFechaLocalYYYYMMDD();
+      const nombreSugerido = `FT ICSSA ${fechaHoy}`;
 
       if (window.showDirectoryPicker) {
         try {
@@ -631,18 +654,15 @@
           dirHandleBackup = await baseDir.getDirectoryHandle(nombreSugerido, { create: true });
           nombreCarpetaBackup = nombreSugerido;
           backupConfigurado = true;
-          marcarBackupListo(`Carpeta física creada y vinculada: "${nombreSugerido}" (ordenada por Centro de Costos / Área → Departamento / Sub-área) + Bóveda local protegida.`);
+          marcarBackupListo(`Carpeta física creada y vinculada: "${nombreSugerido}" (ordenada por Centro de Costos → Sub-área) + Bóveda local.`);
           return;
         } catch (err) {
           if (err.name === "AbortError") return;
         }
       }
 
-      const nombreCustom = prompt("Nombre de tu carpeta de respaldo (Backup) para esta jornada:", nombreSugerido);
-      if (!nombreCustom) return;
-      nombreCarpetaBackup = nombreCustom.trim();
-      backupConfigurado = true;
-      marcarBackupListo(`Carpeta de respaldo "${nombreCarpetaBackup}" activa (Bóveda local protegida + guardado automático en Galería/Archivos).`);
+      // En iPhone, iPad y Android se genera automáticamente la carpeta "FT ICSSA YYYY-MM-DD" sin pedir pasos manuales
+      autoActivarCarpetaMovilPorFecha();
     }
 
     function marcarBackupListo(mensaje) {
@@ -785,6 +805,9 @@
       document.getElementById("view-login").classList.add("hidden");
       document.getElementById("app-shell").classList.remove("hidden");
       cambiarTab("captura", document.querySelector('.nav-btn[data-tab="captura"]'));
+      if (!window.showDirectoryPicker && !backupConfigurado) {
+        autoActivarCarpetaMovilPorFecha();
+      }
       iniciarGPS();
       renderizarGridFotos();
       actualizarContadorBoveda();
@@ -1163,7 +1186,7 @@
             }
           }
 
-          const nombreArchivo = `${activoActual}_FT-${posicionEnCaptura}.jpg`;
+          const nombreArchivo = `${activoActual}-${posicionEnCaptura}.jpg`;
           const metaObj = { activo: activoActual, posicion: posicionEnCaptura, fecha: fechaStr, ...coordsActuales };
 
           fotosCapturadas[posicionEnCaptura] = { dataUrl: jpegDataUrl, meta: metaObj, nombreArchivo };
@@ -1200,11 +1223,76 @@
       dispararCamara(posicionEnCaptura);
     }
 
+    function crearZipSinCompresion(archivos) {
+      const crcTable = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        crcTable[i] = c;
+      }
+      function crc32(buf) {
+        let crc = 0 ^ (-1);
+        for (let i = 0; i < buf.length; i++) crc = (crc >>> 8) ^ crcTable[(crc ^ buf[i]) & 0xFF];
+        return (crc ^ (-1)) >>> 0;
+      }
+      const enc = new TextEncoder();
+      const localParts = [];
+      const centralParts = [];
+      let offset = 0;
+
+      for (const f of archivos) {
+        const nameBytes = enc.encode(f.path);
+        const data = f.bytes;
+        const crc = crc32(data);
+        const lfh = new Uint8Array(30 + nameBytes.length);
+        const lv = new DataView(lfh.buffer);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint16(6, 0x0800, true);
+        lv.setUint16(8, 0, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, data.length, true);
+        lv.setUint32(22, data.length, true);
+        lv.setUint16(26, nameBytes.length, true);
+        lfh.set(nameBytes, 30);
+
+        localParts.push(lfh, data);
+
+        const cdh = new Uint8Array(46 + nameBytes.length);
+        const cv = new DataView(cdh.buffer);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(8, 0x0800, true);
+        cv.setUint16(10, 0, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, data.length, true);
+        cv.setUint32(24, data.length, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint32(42, offset, true);
+        cdh.set(nameBytes, 46);
+        centralParts.push(cdh);
+
+        offset += lfh.length + data.length;
+      }
+
+      const centralSize = centralParts.reduce((s, p) => s + p.length, 0);
+      const eocd = new Uint8Array(22);
+      const ev = new DataView(eocd.buffer);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(8, archivos.length, true);
+      ev.setUint16(10, archivos.length, true);
+      ev.setUint32(12, centralSize, true);
+      ev.setUint32(16, offset, true);
+
+      return new Blob([...localParts, ...centralParts, eocd], { type: "application/zip" });
+    }
+
     async function descargarPaqueteBackupLocal() {
       const db = await abrirBovedaIDB();
       const tx = db.transaction("fotos_backup", "readonly");
       const req = tx.objectStore("fotos_backup").getAll();
-      req.onsuccess = () => {
+      req.onsuccess = async () => {
         let items = req.result || [];
         if (sesionActual && sesionActual.rol !== "supervisor") {
           const misActivos = new Set(obtenerRegistrosSegunRol().map(r => r.numero_activo));
@@ -1216,14 +1304,23 @@
           alert("No hay archivos de fotos guardados para descargar en esta sesión.");
           return;
         }
-        items.forEach((it, idx) => {
-          setTimeout(() => {
-            const a = document.createElement("a");
-            a.href = it.dataUrl;
-            a.download = it.nombreArchivo;
-            a.click();
-          }, idx * 250);
-        });
+        const carpetaRaiz = nombreCarpetaBackup || `FT ICSSA ${obtenerFechaLocalYYYYMMDD()}`;
+        const archivosZip = [];
+        for (const it of items) {
+          const res = await fetch(it.dataUrl);
+          const buf = new Uint8Array(await res.arrayBuffer());
+          archivosZip.push({
+            path: `${carpetaRaiz}/${it.nombreArchivo}`,
+            bytes: buf
+          });
+        }
+        const zipBlob = crearZipSinCompresion(archivosZip);
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(zipBlob);
+        a.download = `${carpetaRaiz}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
       };
     }
 
@@ -1989,6 +2086,77 @@
         verificarEstadoCacheLogin();
       }, 380);
     })();
+
+  
+    // =========================================================================
+    // BOTÓN LOCALIZARME EN EL MAPA (UBICACIÓN EN TIEMPO REAL EN CAMPO)
+    // =========================================================================
+    let marcadorUsuarioMapa = null;
+    let circuloPrecisionMapa = null;
+
+    function localizarMiUbicacionEnMapa() {
+      const btn = document.getElementById("btn-localizar-mapa");
+      const lbl = document.getElementById("lbl-mi-ubicacion-mapa");
+      if (!navigator.geolocation) {
+        alert("Este dispositivo o navegador no soporta geolocalización GPS.");
+        return;
+      }
+      if (btn) btn.textContent = "⏳ Localizando GPS...";
+      if (lbl) lbl.textContent = "Obteniendo coordenadas satelitales exactas...";
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = Number(pos.coords.latitude.toFixed(7));
+          const lng = Number(pos.coords.longitude.toFixed(7));
+          const acc = Math.round(pos.coords.accuracy || 10);
+          coordsActuales = { lat, lng };
+
+          const lblGpsTop = document.getElementById("lbl-gps");
+          if (lblGpsTop) lblGpsTop.textContent = `GPS: ${lat}, ${lng}`;
+
+          if (mapaLeaflet) {
+            mapaLeaflet.invalidateSize();
+            mapaLeaflet.setView([lat, lng], 18);
+
+            if (marcadorUsuarioMapa) {
+              mapaLeaflet.removeLayer(marcadorUsuarioMapa);
+            }
+            if (circuloPrecisionMapa) {
+              mapaLeaflet.removeLayer(circuloPrecisionMapa);
+            }
+
+            const iconoUsuario = L.divIcon({
+              className: "user-live-pin",
+              html: `<div style="width:22px;height:22px;border-radius:50%;background:#2563eb;border:3px solid #ffffff;box-shadow:0 0 0 4px rgba(37,99,235,0.35);"></div>`,
+              iconSize: [22, 22],
+              iconAnchor: [11, 11]
+            });
+
+            circuloPrecisionMapa = L.circle([lat, lng], {
+              radius: Math.max(acc, 5),
+              color: "#2563eb",
+              fillColor: "#3b82f6",
+              fillOpacity: 0.15,
+              weight: 1.5
+            }).addTo(mapaLeaflet);
+
+            marcadorUsuarioMapa = L.marker([lat, lng], { icon: iconoUsuario })
+              .addTo(mapaLeaflet)
+              .bindPopup(`<b>📍 Estás aquí</b><br>Lat: ${lat}<br>Lng: ${lng}<br>Precisión: ±${acc} m`)
+              .openPopup();
+          }
+
+          if (btn) btn.textContent = "📍 Localizarme (Mi Ubicación)";
+          if (lbl) lbl.innerHTML = `<span style="color:var(--green); font-weight:700;">✅ Ubicación actual:</span> ${lat}, ${lng} (precisión ±${acc} m)`;
+        },
+        (err) => {
+          if (btn) btn.textContent = "📍 Localizarme (Mi Ubicación)";
+          if (lbl) lbl.textContent = "⚠️ No se pudo obtener el GPS. Verifica permisos de ubicación del navegador.";
+          alert("Activa el GPS / Ubicación en tu iPhone, iPad o Android y permite el acceso al navegador.");
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      );
+    }
 
   </script>
 </body>
