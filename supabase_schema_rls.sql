@@ -25,7 +25,7 @@ ON CONFLICT (subarea_codigo) DO NOTHING;
 
 -- 2. Contadores atómicos para folios SNA (CC-SNA-0001, PF-SNA-0001, PA-SNA-0001)
 CREATE TABLE IF NOT EXISTS public.secuencias_sna (
-    subarea_codigo TEXT PRIMARY KEY REFERENCES public.ubicaciones_icssa(subarea_codigo),
+    subarea_codigo TEXT PRIMARY KEY,
     ultimo_consecutivo INTEGER NOT NULL DEFAULT 0
 );
 
