@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ft-icssa-v2-cache-v4';
+const CACHE_NAME = 'ft-icssa-v2-cache-v6';
 const ASSETS = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', (event) => {
