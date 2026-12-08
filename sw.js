@@ -1,6 +1,5 @@
-const CACHE_NAME = 'ft-icssa-v2-cache-v15';
+const CACHE_NAME = 'ft-icssa-v2-cache-v16';
 const ASSETS = [
-  './',
   './index.html',
   './manifest.json',
   './icon-180.png',
@@ -10,7 +9,9 @@ const ASSETS = [
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)));
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {})
+  );
 });
 
 self.addEventListener('activate', (event) => {
