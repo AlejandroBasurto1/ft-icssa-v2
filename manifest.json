@@ -1,16 +1,32 @@
 {
+  "id": "./index.html",
   "name": "FT ICSSA v2.0 - Levantamiento de Activos Mexcobre",
   "short_name": "FT ICSSA v2.0",
-  "description": "Herramienta creada por Alejandro Basurto 2026 para Ingeniería Costos y Servicios S.A. de C.V.",
+  "description": "Herramienta multiplataforma (Windows, Android, iPhone, iPad) creada por Alejandro Basurto 2026 para ICSSA.",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#f1f5f9",
+  "orientation": "any",
+  "background_color": "#0f2342",
   "theme_color": "#0f2342",
   "icons": [
     {
-      "src": "logo-icssa.jpeg",
+      "src": "icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
       "sizes": "512x512",
-      "type": "image/jpeg"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }
