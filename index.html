@@ -431,7 +431,7 @@
         </div>
 
         <div class="row">
-          <input type="text" id="searchInput" placeholder="Escanea o escribe: 01-11000123, 9700123, casa, comedor..." oninput="filtrarBuscador()" />
+          <input type="text" id="searchInput" placeholder="Busca por Activo (01-1100...), Inventario (97...) o palabra..." oninput="filtrarBuscador()" />
           <button class="btn-primary" onclick="abrirEscaner()">📷 Escanear</button>
         </div>
         <div class="row" style="margin-top:8px;">
@@ -648,7 +648,7 @@
         <label>1. Cargar Base de Activos (.xlsx / .xls / .csv)</label>
         <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" onchange="importarExcelBase(event)" />
         <p style="font-size:0.75rem; color:var(--text-muted); margin:4px 0 0;">
-          Detecta automáticamente columnas de Activo (<code>01-1100...</code>), Inventario/97, Descripción y Colonia/Área.
+          Detecta columnas de Activo (<code>01-1100...</code>), Inventario/97, Descripción y Colonia/Área.
         </p>
       </div>
 
@@ -881,29 +881,65 @@
       }).slice(0, 35);
     }
 
+    function inferirParejaSiFalta(codigoBuscado, itemBase) {
+      let activo = itemBase ? String(itemBase.activo || "").trim().toUpperCase() : "";
+      let inventario = itemBase ? String(itemBase.inventario || "").trim().toUpperCase() : "";
+      const qUpper = String(codigoBuscado || "").trim().toUpperCase();
+      const qNorm = normalizarCodigo(qUpper);
+
+      if (!activo) {
+        if (qUpper.startsWith("01-")) {
+          activo = qUpper;
+        } else if (qNorm.startsWith("97") && qNorm.length > 2) {
+          if (!inventario) inventario = qNorm;
+          activo = "01-1100" + qNorm.slice(2);
+        } else {
+          activo = qUpper;
+        }
+      }
+
+      if (!inventario) {
+        if (qNorm.startsWith("97")) {
+          inventario = qNorm;
+        } else if (activo.replace(/[^0-9]/g, "").startsWith("011100")) {
+          const digits = activo.replace(/[^0-9]/g, "");
+          inventario = "97" + digits.slice(6);
+        }
+      }
+
+      return { activo, inventario };
+    }
+
     function renderizarCoincidencias(coincidencias, qRaw) {
       const box = document.getElementById("searchResultsBox");
       const qLimpio = normalizarCodigo(qRaw);
 
       if (coincidencias.length === 0) {
-        box.innerHTML = `<div class="result-item"><span style="font-size:0.82rem; color:var(--text-muted);">No apareció en la base cargada para "<strong>${escapeHtml(qRaw)}</strong>". Quedó marcado en la ficha para captura o revisión.</span></div>`;
+        const pareja = inferirParejaSiFalta(qRaw, null);
+        box.innerHTML = `
+          <div class="result-item">
+            <span style="font-size:0.82rem; color:var(--text-muted);">
+              No apareció en la base cargada para "<strong>${escapeHtml(qRaw)}</strong>". Se llenó la ficha con <strong>${escapeHtml(pareja.activo)}</strong>${pareja.inventario ? ` y su equivalente <strong>${escapeHtml(pareja.inventario)}</strong>` : ""}.
+            </span>
+          </div>`;
         box.classList.remove("hidden");
         return;
       }
 
       box.innerHTML = coincidencias.map((item, idx) => {
-        const yaVerde = !!state.registrosVerdes[item.activo];
-        const esAmarillo = !!state.borradoresAmarillos[item.activo];
-        const equivNota = (qLimpio.startsWith("97") && item.activo)
-          ? `<span class="tag-97">Equivale a ${escapeHtml(item.activo)}</span>`
-          : "";
+        const pareja = inferirParejaSiFalta(qRaw, item);
+        const yaVerde = !!state.registrosVerdes[pareja.activo];
+        const esAmarillo = !!state.borradoresAmarillos[pareja.activo];
+        const equivBadge = (qLimpio.startsWith("97") && pareja.activo)
+          ? `<span class="tag-code">Activo: ${escapeHtml(pareja.activo)}</span>`
+          : (pareja.inventario ? `<span class="tag-97">Inv/97: ${escapeHtml(pareja.inventario)}</span>` : "");
 
         return `
           <div class="result-item" onclick="seleccionarDeBuscador(${idx})">
             <div class="result-codes">
-              <span class="tag-code">${escapeHtml(item.activo || "SIN ACTIVO")}</span>
-              ${item.inventario ? `<span class="tag-97">Inv/97: ${escapeHtml(item.inventario)}</span>` : ""}
-              ${equivNota}
+              <span class="tag-code">${escapeHtml(pareja.activo || "SIN ACTIVO")}</span>
+              ${pareja.inventario ? `<span class="tag-97">Inv/97: ${escapeHtml(pareja.inventario)}</span>` : ""}
+              ${equivBadge}
               ${yaVerde ? `<span class="tag-taken">🟢 YA TOMADO</span>` : ""}
               ${!yaVerde && esAmarillo ? `<span class="tag-97">🟡 BORRADOR</span>` : ""}
             </div>
@@ -942,24 +978,25 @@
 
       if (coincidencias.length >= 1) {
         const primero = coincidencias[0];
+        const pareja = inferirParejaSiFalta(qRaw, primero);
         cargarActivoEnFormulario({
-          activo: primero.activo || primero.inventario || qRaw.toUpperCase(),
-          inventario: primero.inventario || "",
+          activo: pareja.activo,
+          inventario: pareja.inventario,
           descripcion: primero.descripcion || "",
           colonia: primero.colonia || "",
           escaneado: false
         });
-        mostrarToast(`✅ Marcado: ${primero.activo || qRaw.toUpperCase()}`);
+        mostrarToast(`✅ ${pareja.activo}${pareja.inventario ? " · Inv: " + pareja.inventario : ""}`);
       } else {
-        const upper = qRaw.toUpperCase();
+        const pareja = inferirParejaSiFalta(qRaw, null);
         cargarActivoEnFormulario({
-          activo: upper,
-          inventario: upper.startsWith("97") ? upper : "",
+          activo: pareja.activo,
+          inventario: pareja.inventario,
           descripcion: "",
           colonia: "",
           escaneado: false
         });
-        mostrarToast(`ℹ️ Marcado como ${upper} (no estaba en base)`);
+        mostrarToast(`ℹ️ Marcado: ${pareja.activo}${pareja.inventario ? " (" + pareja.inventario + ")" : ""}`);
       }
     }
 
@@ -968,12 +1005,15 @@
       const item = box._items ? box._items[idx] : null;
       if (!item) return;
 
+      const qRaw = document.getElementById("searchInput").value.trim();
+      const pareja = inferirParejaSiFalta(qRaw, item);
+
       box.classList.add("hidden");
-      document.getElementById("searchInput").value = item.activo || item.inventario || "";
+      document.getElementById("searchInput").value = pareja.activo || pareja.inventario || "";
 
       cargarActivoEnFormulario({
-        activo: item.activo || item.inventario,
-        inventario: item.inventario || "",
+        activo: pareja.activo,
+        inventario: pareja.inventario,
         descripcion: item.descripcion || "",
         colonia: item.colonia || "",
         escaneado: desdeEscaner
@@ -1017,25 +1057,16 @@
         return variantes.includes(c1) || variantes.includes(c2);
       });
 
-      if (encontrado) {
-        cargarActivoEnFormulario({
-          activo: encontrado.activo,
-          inventario: encontrado.inventario || "",
-          descripcion: encontrado.descripcion || "",
-          colonia: encontrado.colonia || "",
-          escaneado: true
-        });
-        mostrarToast("✅ Placa escaneada: " + encontrado.activo);
-      } else {
-        cargarActivoEnFormulario({
-          activo: limpio,
-          inventario: limpio.startsWith("97") ? limpio : "",
-          descripcion: "",
-          colonia: "",
-          escaneado: true
-        });
-        mostrarToast("📷 Código escaneado (nuevo): " + limpio);
-      }
+      const pareja = inferirParejaSiFalta(limpio, encontrado || null);
+
+      cargarActivoEnFormulario({
+        activo: pareja.activo,
+        inventario: pareja.inventario,
+        descripcion: encontrado ? (encontrado.descripcion || "") : "",
+        colonia: encontrado ? (encontrado.colonia || "") : "",
+        escaneado: true
+      });
+      mostrarToast(encontrado ? `✅ Placa escaneada: ${pareja.activo}` : `📷 Código escaneado: ${pareja.activo}`);
     }
 
     function generarCodigoSNA() {
@@ -1058,7 +1089,8 @@
       state.escaneado = !!escaneado;
 
       if (state.registrosVerdes[actKey]) {
-        const reg = state.registrosVerdes[actKey];
+        const reg = { ...state.registrosVerdes[actKey] };
+        if (!reg.inventario && inventario) reg.inventario = inventario;
         state.modoEdicion = false;
         rellenarCamposDesdeRegistro(reg);
         mostrarSemaforoVerde(reg);
@@ -1067,7 +1099,8 @@
       }
 
       if (state.borradoresAmarillos[actKey]) {
-        const bor = state.borradoresAmarillos[actKey];
+        const bor = { ...state.borradoresAmarillos[actKey] };
+        if (!bor.inventario && inventario) bor.inventario = inventario;
         state.modoEdicion = true;
         rellenarCamposDesdeRegistro(bor);
         mostrarSemaforoAmarillo(bor);
@@ -1141,7 +1174,7 @@
           <button type="button" class="btn-amber btn-sm" onclick="habilitarEdicionSobreVerde()">✏️ Editar / Reescribir</button>
         </div>
         <div style="font-size:0.8rem; margin-top:4px; color:var(--text);">
-          Estado: <strong>${escapeHtml(reg.estado || "")}</strong> · Condición: <strong>${escapeHtml(reg.condicion || "Bueno")}</strong> · Subárea: <strong>${escapeHtml(reg.subarea || "General")}</strong>
+          Activo: <strong>${escapeHtml(reg.activo || "")}</strong> · Inv/97: <strong>${escapeHtml(reg.inventario || "—")}</strong> · Estado: <strong>${escapeHtml(reg.estado || "")}</strong> · Subárea: <strong>${escapeHtml(reg.subarea || "General")}</strong>
         </div>
         ${thumbsHtml ? `<div class="thumbs-strip">${thumbsHtml}</div>` : `<div style="font-size:0.76rem; margin-top:6px;">Sin miniaturas locales disponibles.</div>`}
       `;
@@ -1157,7 +1190,7 @@
           <button type="button" class="btn-red btn-sm" onclick="descartarBorrador('${escapeHtml(bor.activo)}')">Descartar</button>
         </div>
         <div style="font-size:0.78rem; margin-top:4px; color:var(--text);">
-          Tus datos y fotos se están respaldando automáticamente. Pulsa <strong>Guardar Activo</strong> al completar las 4 fotos mínimas.
+          Activo: <strong>${escapeHtml(bor.activo || "")}</strong> · Inv/97: <strong>${escapeHtml(bor.inventario || "—")}</strong>. Pulsa <strong>Guardar Activo</strong> al completar las 4 fotos mínimas.
         </div>
       `;
       banner.classList.remove("hidden");
@@ -1634,7 +1667,7 @@
           };
           return {
             activo: findVal(["activo", "numero_activo", "no_activo", "etiqueta"]),
-            inventario: findVal(["inventario", "97", "anterior", "codigo"]),
+            inventario: findVal(["inventario", "97", "anterior", "codigo", "equivalencia"]),
             descripcion: findVal(["descripcion", "descripción", "bien", "concepto", "nombre"]),
             colonia: findVal(["colonia", "area", "área", "centro", "ubicacion", "ubicación", "zona"])
           };
@@ -1690,7 +1723,7 @@
       const zip = new JSZip();
 
       registros.forEach((reg) => {
-        const carpeta = (reg.subarea || "General").replace(/[\/:*?"<>|]/g, "_");
+        const carpeta = (reg.subarea || "General").replace(/[\\/:*?"<>|]/g, "_");
         const folder = zip.folder(carpeta);
         (reg.fotos || []).forEach((f) => {
           if (f && f.dataUrl && f.fileName) {
