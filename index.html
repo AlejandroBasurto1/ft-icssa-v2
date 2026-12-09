@@ -429,18 +429,18 @@
       </p>
 
       <div style="margin-bottom:12px;">
-        <label for="loginUser">Usuario (Operador 1–10 o Supervisor)</label>
+        <label for="loginUser">Selecciona tu Nombre / Usuario</label>
         <select id="loginUser">
-          <option value="Operador 1">Operador 1</option>
-          <option value="Operador 2">Operador 2</option>
-          <option value="Operador 3">Operador 3</option>
-          <option value="Operador 4">Operador 4</option>
-          <option value="Operador 5">Operador 5</option>
-          <option value="Operador 6">Operador 6</option>
-          <option value="Operador 7">Operador 7</option>
-          <option value="Operador 8">Operador 8</option>
-          <option value="Operador 9">Operador 9</option>
-          <option value="Operador 10">Operador 10</option>
+          <option value="Agustín">Agustín</option>
+          <option value="Alejandro">Alejandro</option>
+          <option value="Diego">Diego</option>
+          <option value="Enrique">Enrique</option>
+          <option value="Jorge">Jorge</option>
+          <option value="Leobardo">Leobardo</option>
+          <option value="Sergio">Sergio</option>
+          <option value="Invitado 1">Invitado 1</option>
+          <option value="Invitado 2">Invitado 2</option>
+          <option value="Invitado 3">Invitado 3</option>
           <option value="Supervisor">Supervisor</option>
         </select>
       </div>
@@ -462,7 +462,7 @@
     <header>
       <div class="header-title">
         <span>FT ICSSA v2</span>
-        <span id="userBadge" class="pill">Operador 1</span>
+        <span id="userBadge" class="pill">Alejandro</span>
         <span id="roleBadge" class="pill sup hidden">SUPERVISOR</span>
       </div>
       <div class="header-actions">
@@ -491,7 +491,7 @@
         </div>
       </section>
 
-      <!-- PANEL EXCLUSIVO DE SUPERVISOR: AVANCE POR USUARIO -->
+      <!-- PANEL EXCLUSIVO DE SUPERVISOR: AVANCE POR COMPAÑERO -->
       <section id="supervisorPanel" class="card hidden" style="border-color:var(--primary);">
         <div class="step-header">
           <span class="step-title">👮 Panel de Supervisor · Avance por Compañero</span>
@@ -518,7 +518,7 @@
 
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
           <label style="margin:0;">Filtrar por compañero (clic en tarjeta para enfocar mapa y tabla):</label>
-          <button type="button" class="btn-secondary btn-sm" onclick="seleccionarFiltroUsuarioSupervisor('ALL')">Ver todos (Operador 1–10)</button>
+          <button type="button" class="btn-secondary btn-sm" onclick="seleccionarFiltroUsuarioSupervisor('ALL')">Ver todos</button>
         </div>
 
         <div id="supervisorUsersGrid" class="grid-3"></div>
@@ -527,7 +527,7 @@
           <table class="sup-table">
             <thead>
               <tr>
-                <th>Usuario</th>
+                <th>Nombre</th>
                 <th>Activo</th>
                 <th>Inv/97</th>
                 <th>Subárea</th>
@@ -542,7 +542,7 @@
         </div>
       </section>
 
-      <!-- FLUJO DE CAPTURA (VISIBLE PARA TODOS, INCLUIDO SUPERVISOR) -->
+      <!-- FLUJO DE CAPTURA -->
       <section class="card">
         <div class="step-header">
           <span class="step-title">Paso 1 · Identificar Activo</span>
@@ -707,23 +707,23 @@
         </div>
       </section>
 
-      <!-- MAPA REAL (CON CAPAS CALLE/SATÉLITE Y FILTRO POR USUARIO PARA SUPERVISOR) -->
+      <!-- MAPA REAL -->
       <section class="card">
         <div class="step-header">
           <span class="step-title">Mapa Real · Avance en Campo</span>
           <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
             <select id="mapFilterUserSelect" class="hidden" style="width:auto; padding:5px 8px; font-size:0.78rem;" onchange="seleccionarFiltroUsuarioSupervisor(this.value)">
               <option value="ALL">Todos los compañeros</option>
-              <option value="Operador 1">Operador 1</option>
-              <option value="Operador 2">Operador 2</option>
-              <option value="Operador 3">Operador 3</option>
-              <option value="Operador 4">Operador 4</option>
-              <option value="Operador 5">Operador 5</option>
-              <option value="Operador 6">Operador 6</option>
-              <option value="Operador 7">Operador 7</option>
-              <option value="Operador 8">Operador 8</option>
-              <option value="Operador 9">Operador 9</option>
-              <option value="Operador 10">Operador 10</option>
+              <option value="Agustín">Agustín</option>
+              <option value="Alejandro">Alejandro</option>
+              <option value="Diego">Diego</option>
+              <option value="Enrique">Enrique</option>
+              <option value="Jorge">Jorge</option>
+              <option value="Leobardo">Leobardo</option>
+              <option value="Sergio">Sergio</option>
+              <option value="Invitado 1">Invitado 1</option>
+              <option value="Invitado 2">Invitado 2</option>
+              <option value="Invitado 3">Invitado 3</option>
               <option value="Supervisor">Supervisor</option>
             </select>
             <button type="button" class="btn-secondary btn-sm" id="btnCapaMapa" onclick="alternarCapaMapa()">🛰️ Satélite</button>
@@ -821,22 +821,30 @@
     let idb = null;
 
     const OPERADORES_LISTA = [
-      "Operador 1", "Operador 2", "Operador 3", "Operador 4", "Operador 5",
-      "Operador 6", "Operador 7", "Operador 8", "Operador 9", "Operador 10",
+      "Agustín",
+      "Alejandro",
+      "Diego",
+      "Enrique",
+      "Jorge",
+      "Leobardo",
+      "Sergio",
+      "Invitado 1",
+      "Invitado 2",
+      "Invitado 3",
       "Supervisor"
     ];
 
     const USER_COLORS = {
-      "Operador 1": "#3b82f6",
-      "Operador 2": "#10b981",
-      "Operador 3": "#f59e0b",
-      "Operador 4": "#ec4899",
-      "Operador 5": "#8b5cf6",
-      "Operador 6": "#06b6d4",
-      "Operador 7": "#f97316",
-      "Operador 8": "#84cc16",
-      "Operador 9": "#14b8a6",
-      "Operador 10": "#eab308",
+      "Agustín": "#3b82f6",
+      "Alejandro": "#10b981",
+      "Diego": "#f59e0b",
+      "Enrique": "#ec4899",
+      "Jorge": "#8b5cf6",
+      "Leobardo": "#06b6d4",
+      "Sergio": "#f97316",
+      "Invitado 1": "#84cc16",
+      "Invitado 2": "#14b8a6",
+      "Invitado 3": "#eab308",
       "Supervisor": "#ef4444"
     };
 
@@ -929,7 +937,7 @@
         state.esSupervisor = true;
       } else {
         if (pass !== "12345") {
-          errEl.textContent = "Contraseña incorrecta. Usa 12345 para operadores.";
+          errEl.textContent = "Contraseña incorrecta. Usa 12345 para ingresar.";
           return;
         }
         state.esSupervisor = false;
@@ -1032,7 +1040,7 @@
       });
 
       todos.forEach((r) => {
-        const u = r.operador || "Operador 1";
+        const u = r.operador || "Sin asignar";
         if (!conteoPorUsuario[u]) {
           conteoPorUsuario[u] = { count: 0, fotos: 0, ultimaHora: "—", ultimaSubarea: "—" };
         }
@@ -1050,7 +1058,12 @@
       const maxCount = Math.max(1, ...Object.values(conteoPorUsuario).map((x) => x.count));
       const grid = document.getElementById("supervisorUsersGrid");
 
-      grid.innerHTML = OPERADORES_LISTA.map((u) => {
+      const listaRender = [...OPERADORES_LISTA];
+      Object.keys(conteoPorUsuario).forEach((k) => {
+        if (!listaRender.includes(k)) listaRender.push(k);
+      });
+
+      grid.innerHTML = listaRender.map((u) => {
         const info = conteoPorUsuario[u] || { count: 0, fotos: 0, ultimaHora: "—", ultimaSubarea: "—" };
         const pct = Math.min(100, Math.round((info.count / maxCount) * 100));
         const selected = state.filtroUsuarioSupervisor === u ? "selected-user" : "";
@@ -1973,7 +1986,7 @@
 
       const legend = document.getElementById("mapLegendText");
       if (state.esSupervisor) {
-        const filtroTxt = state.filtroUsuarioSupervisor === "ALL" ? "Todos los usuarios" : state.filtroUsuarioSupervisor;
+        const filtroTxt = state.filtroUsuarioSupervisor === "ALL" ? "Todos los compañeros" : state.filtroUsuarioSupervisor;
         legend.textContent = `Mostrando: ${filtroTxt} (${coords.length} pines)`;
       } else {
         legend.textContent = "🟢 Habitada · 🔴 Deshabitada";
