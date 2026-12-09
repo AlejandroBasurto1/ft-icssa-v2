@@ -100,7 +100,7 @@
       justify-content: space-between;
       gap: 8px;
     }
-    .header-title { font-weight: 800; font-size: 1rem; display: flex; align-items: center; gap: 8px; }
+    .header-title { font-weight: 800; font-size: 1rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .header-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .pill {
       font-size: 0.75rem;
@@ -112,8 +112,9 @@
     }
     .pill.online { border-color: var(--green); color: var(--green); }
     .pill.offline { border-color: var(--amber); color: var(--amber); }
+    .pill.sup { border-color: var(--primary); color: var(--primary); }
 
-    .container { max-width: 820px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 14px; }
+    .container { max-width: 860px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 14px; }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -127,6 +128,7 @@
       justify-content: space-between;
       margin-bottom: 10px;
       gap: 8px;
+      flex-wrap: wrap;
     }
     .step-title {
       font-size: 0.92rem;
@@ -151,7 +153,10 @@
     input:disabled, select:disabled, textarea:disabled { opacity: 0.65; cursor: not-allowed; }
     .row { display: flex; gap: 8px; align-items: stretch; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    @media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    @media (max-width: 640px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
 
     button {
       border: none;
@@ -186,6 +191,7 @@
       font-weight: 700;
     }
     .chip:hover { border-color: var(--primary); }
+    .chip.active-filter { background: var(--primary); color: #fff; border-color: var(--primary); }
 
     .search-results {
       margin-top: 10px;
@@ -300,8 +306,67 @@
     .slot-label { font-size: 0.74rem; font-weight: 800; color: var(--text-muted); margin-bottom: 4px; }
     .slot-name { font-size: 0.68rem; color: var(--green); word-break: break-all; font-weight: 700; }
 
+    /* Panel Supervisor */
+    .sup-kpi {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .sup-kpi-num { font-size: 1.3rem; font-weight: 800; color: var(--primary); }
+    .sup-kpi-lbl { font-size: 0.74rem; color: var(--text-muted); font-weight: 700; }
+    .user-progress-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .user-progress-card:hover { border-color: var(--primary); }
+    .user-progress-card.selected-user { border-color: var(--green); background: var(--green-bg); }
+    .progress-bar-bg {
+      height: 7px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: var(--green);
+      transition: width 0.25s ease;
+    }
+    .sup-table-wrap {
+      max-height: 290px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg);
+      margin-top: 10px;
+    }
+    table.sup-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+    }
+    table.sup-table th, table.sup-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    table.sup-table th {
+      position: sticky;
+      top: 0;
+      background: var(--surface-2);
+      font-weight: 800;
+      color: var(--text);
+    }
+    table.sup-table tr:hover td { background: var(--surface-2); }
+
     #mapContainer {
-      height: 290px;
+      height: 360px;
       width: 100%;
       border-radius: 12px;
       border: 1px solid var(--border);
@@ -398,9 +463,11 @@
       <div class="header-title">
         <span>FT ICSSA v2</span>
         <span id="userBadge" class="pill">Operador 1</span>
+        <span id="roleBadge" class="pill sup hidden">SUPERVISOR</span>
       </div>
       <div class="header-actions">
         <span id="netBadge" class="pill online">● En línea</span>
+        <button id="btnSyncSupTop" class="btn-primary btn-sm hidden" onclick="sincronizarDesdeSupabase(true)" title="Actualizar datos de compañeros">🔄 Sincronizar</button>
         <button class="btn-secondary btn-sm" onclick="abrirConfigModal()" title="Base Excel y Nube">⚙️ Base / Nube</button>
         <button class="btn-secondary btn-sm" onclick="toggleTheme()" title="Cambiar tema">🌓</button>
         <button class="btn-secondary btn-sm" onclick="cerrarSesion()" title="Salir">Salir</button>
@@ -424,6 +491,58 @@
         </div>
       </section>
 
+      <!-- PANEL EXCLUSIVO DE SUPERVISOR: AVANCE POR USUARIO -->
+      <section id="supervisorPanel" class="card hidden" style="border-color:var(--primary);">
+        <div class="step-header">
+          <span class="step-title">👮 Panel de Supervisor · Avance por Compañero</span>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <span id="supLastSyncText" style="font-size:0.74rem; color:var(--text-muted);">Sync: local</span>
+            <button type="button" class="btn-primary btn-sm" onclick="sincronizarDesdeSupabase(true)">🔄 Actualizar Nube</button>
+          </div>
+        </div>
+
+        <div class="grid-3" style="margin-bottom:12px;">
+          <div class="sup-kpi">
+            <div class="sup-kpi-num" id="supTotalActivos">0</div>
+            <div class="sup-kpi-lbl">Activos levantados (equipo)</div>
+          </div>
+          <div class="sup-kpi">
+            <div class="sup-kpi-num" id="supTotalFotos" style="color:var(--green);">0</div>
+            <div class="sup-kpi-lbl">Fotos selladas totales</div>
+          </div>
+          <div class="sup-kpi">
+            <div class="sup-kpi-num" id="supUsuariosActivos" style="color:var(--amber);">0</div>
+            <div class="sup-kpi-lbl">Compañeros activos</div>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+          <label style="margin:0;">Filtrar por compañero (clic en tarjeta para enfocar mapa y tabla):</label>
+          <button type="button" class="btn-secondary btn-sm" onclick="seleccionarFiltroUsuarioSupervisor('ALL')">Ver todos (Operador 1–10)</button>
+        </div>
+
+        <div id="supervisorUsersGrid" class="grid-3"></div>
+
+        <div class="sup-table-wrap">
+          <table class="sup-table">
+            <thead>
+              <tr>
+                <th>Usuario</th>
+                <th>Activo</th>
+                <th>Inv/97</th>
+                <th>Subárea</th>
+                <th>Estado</th>
+                <th>Fotos</th>
+                <th>Hora</th>
+                <th>Mapa</th>
+              </tr>
+            </thead>
+            <tbody id="supervisorRegistrosBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- FLUJO DE CAPTURA (VISIBLE PARA TODOS, INCLUIDO SUPERVISOR) -->
       <section class="card">
         <div class="step-header">
           <span class="step-title">Paso 1 · Identificar Activo</span>
@@ -588,18 +707,39 @@
         </div>
       </section>
 
+      <!-- MAPA REAL (CON CAPAS CALLE/SATÉLITE Y FILTRO POR USUARIO PARA SUPERVISOR) -->
       <section class="card">
         <div class="step-header">
-          <span class="step-title">Mapa en Vivo · Avance de Equipo</span>
-          <div style="display:flex; gap:6px;">
+          <span class="step-title">Mapa Real · Avance en Campo</span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <select id="mapFilterUserSelect" class="hidden" style="width:auto; padding:5px 8px; font-size:0.78rem;" onchange="seleccionarFiltroUsuarioSupervisor(this.value)">
+              <option value="ALL">Todos los compañeros</option>
+              <option value="Operador 1">Operador 1</option>
+              <option value="Operador 2">Operador 2</option>
+              <option value="Operador 3">Operador 3</option>
+              <option value="Operador 4">Operador 4</option>
+              <option value="Operador 5">Operador 5</option>
+              <option value="Operador 6">Operador 6</option>
+              <option value="Operador 7">Operador 7</option>
+              <option value="Operador 8">Operador 8</option>
+              <option value="Operador 9">Operador 9</option>
+              <option value="Operador 10">Operador 10</option>
+              <option value="Supervisor">Supervisor</option>
+            </select>
+            <button type="button" class="btn-secondary btn-sm" id="btnCapaMapa" onclick="alternarCapaMapa()">🛰️ Satélite</button>
             <button type="button" class="btn-secondary btn-sm" onclick="centrarEnMiUbicacion()">🎯 Mi GPS</button>
             <a id="gmapsExternalLink" href="https://maps.google.com" target="_blank" rel="noopener" style="text-decoration:none;">
               <button type="button" class="btn-secondary btn-sm">🗺️ Google Maps</button>
             </a>
           </div>
         </div>
-        <div id="gpsCoordsText" style="font-size:0.78rem; color:var(--text-muted); margin-bottom:8px;">
-          GPS: obteniendo ubicación...
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+          <div id="gpsCoordsText" style="font-size:0.78rem; color:var(--text-muted);">
+            GPS: obteniendo ubicación...
+          </div>
+          <div id="mapLegendText" style="font-size:0.75rem; font-weight:700; color:var(--text-muted);">
+            🟢 Habitada · 🔴 Deshabitada
+          </div>
         </div>
         <div id="mapContainer"></div>
       </section>
@@ -655,7 +795,7 @@
       <hr style="border:0; border-top:1px solid var(--border); margin:12px 0;" />
 
       <div style="margin-bottom:10px;">
-        <label>2. Conexión Supabase (Para ver fotos y semáforo verde de compañeros)</label>
+        <label>2. Conexión Supabase (Para ver avance de compañeros y mapa en vivo)</label>
         <input type="text" id="supaUrlInput" placeholder="https://TU-PROYECTO.supabase.co" style="margin-bottom:8px;" />
         <input type="password" id="supaKeyInput" placeholder="Supabase anon public key" />
       </div>
@@ -680,6 +820,26 @@
     const DB_VERSION = 1;
     let idb = null;
 
+    const OPERADORES_LISTA = [
+      "Operador 1", "Operador 2", "Operador 3", "Operador 4", "Operador 5",
+      "Operador 6", "Operador 7", "Operador 8", "Operador 9", "Operador 10",
+      "Supervisor"
+    ];
+
+    const USER_COLORS = {
+      "Operador 1": "#3b82f6",
+      "Operador 2": "#10b981",
+      "Operador 3": "#f59e0b",
+      "Operador 4": "#ec4899",
+      "Operador 5": "#8b5cf6",
+      "Operador 6": "#06b6d4",
+      "Operador 7": "#f97316",
+      "Operador 8": "#84cc16",
+      "Operador 9": "#14b8a6",
+      "Operador 10": "#eab308",
+      "Supervisor": "#ef4444"
+    };
+
     const SLOTS_BASE = [
       { code: "ACT", label: "1. Activo (ACT)" },
       { code: "FTE", label: "2. Frente (FTE)" },
@@ -696,6 +856,7 @@
     let state = {
       usuario: null,
       esSupervisor: false,
+      filtroUsuarioSupervisor: "ALL",
       baseActivos: [],
       registrosVerdes: {},
       borradoresAmarillos: {},
@@ -709,10 +870,14 @@
       gps: { lat: 30.373224, lng: -109.559525, valido: false },
       snaConsecutivo: 1,
       supaUrl: localStorage.getItem("ft_icssa_supa_url") || "",
-      supaKey: localStorage.getItem("ft_icssa_supa_key") || ""
+      supaKey: localStorage.getItem("ft_icssa_supa_key") || "",
+      capaSatelite: false,
+      autoSyncTimer: null
     };
 
     let map = null;
+    let streetLayer = null;
+    let satelliteLayer = null;
     let markersLayer = null;
     let userMarker = null;
     let html5QrScanner = null;
@@ -781,6 +946,24 @@
       location.reload();
     }
 
+    function aplicarVistaSupervisor() {
+      const esSup = state.esSupervisor || state.usuario === "Supervisor";
+      document.getElementById("roleBadge").classList.toggle("hidden", !esSup);
+      document.getElementById("supervisorPanel").classList.toggle("hidden", !esSup);
+      document.getElementById("btnSyncSupTop").classList.toggle("hidden", !esSup);
+      document.getElementById("mapFilterUserSelect").classList.toggle("hidden", !esSup);
+
+      if (esSup) {
+        renderizarPanelSupervisor();
+        if (state.supaUrl && state.supaKey) {
+          sincronizarDesdeSupabase(false);
+          if (!state.autoSyncTimer) {
+            state.autoSyncTimer = setInterval(() => sincronizarDesdeSupabase(false), 25000);
+          }
+        }
+      }
+    }
+
     async function entrarApp() {
       document.getElementById("loginScreen").classList.add("hidden");
       document.getElementById("appShell").classList.remove("hidden");
@@ -810,6 +993,7 @@
       obtenerGPSActual();
       actualizarContadores();
       actualizarEstadoRed();
+      aplicarVistaSupervisor();
 
       const ultimoActivoAbierto = localStorage.getItem("ft_icssa_activo_abierto");
       if (ultimoActivoAbierto && state.borradoresAmarillos[ultimoActivoAbierto]) {
@@ -818,8 +1002,114 @@
       }
 
       if (state.supaUrl && state.supaKey) {
-        sincronizarDesdeSupabase();
+        sincronizarDesdeSupabase(false);
       }
+    }
+
+    function getRegistrosFiltradosSupervisor() {
+      const todos = Object.values(state.registrosVerdes);
+      if (!state.esSupervisor || state.filtroUsuarioSupervisor === "ALL") {
+        return todos;
+      }
+      return todos.filter((r) => (r.operador || "Sin asignar") === state.filtroUsuarioSupervisor);
+    }
+
+    function seleccionarFiltroUsuarioSupervisor(userVal) {
+      state.filtroUsuarioSupervisor = userVal;
+      const sel = document.getElementById("mapFilterUserSelect");
+      if (sel) sel.value = userVal;
+      renderizarPanelSupervisor();
+      renderizarPinesMapa(true);
+    }
+
+    function renderizarPanelSupervisor() {
+      const todos = Object.values(state.registrosVerdes);
+      const totalFotos = todos.reduce((acc, r) => acc + ((r.fotos && r.fotos.length) || 0), 0);
+
+      const conteoPorUsuario = {};
+      OPERADORES_LISTA.forEach((u) => {
+        conteoPorUsuario[u] = { count: 0, fotos: 0, ultimaHora: "—", ultimaSubarea: "—" };
+      });
+
+      todos.forEach((r) => {
+        const u = r.operador || "Operador 1";
+        if (!conteoPorUsuario[u]) {
+          conteoPorUsuario[u] = { count: 0, fotos: 0, ultimaHora: "—", ultimaSubarea: "—" };
+        }
+        conteoPorUsuario[u].count += 1;
+        conteoPorUsuario[u].fotos += (r.fotos && r.fotos.length) || 0;
+        if (r.fecha) conteoPorUsuario[u].ultimaHora = r.fecha;
+        if (r.subarea) conteoPorUsuario[u].ultimaSubarea = r.subarea;
+      });
+
+      const usuariosConAvance = Object.values(conteoPorUsuario).filter((x) => x.count > 0).length;
+      document.getElementById("supTotalActivos").textContent = todos.length;
+      document.getElementById("supTotalFotos").textContent = totalFotos;
+      document.getElementById("supUsuariosActivos").textContent = usuariosConAvance;
+
+      const maxCount = Math.max(1, ...Object.values(conteoPorUsuario).map((x) => x.count));
+      const grid = document.getElementById("supervisorUsersGrid");
+
+      grid.innerHTML = OPERADORES_LISTA.map((u) => {
+        const info = conteoPorUsuario[u] || { count: 0, fotos: 0, ultimaHora: "—", ultimaSubarea: "—" };
+        const pct = Math.min(100, Math.round((info.count / maxCount) * 100));
+        const selected = state.filtroUsuarioSupervisor === u ? "selected-user" : "";
+        const dotColor = USER_COLORS[u] || "#3b82f6";
+
+        return `
+          <div class="user-progress-card ${selected}" onclick="seleccionarFiltroUsuarioSupervisor('${escapeHtml(u)}')">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+              <span style="font-size:0.84rem; font-weight:800; display:flex; align-items:center; gap:6px;">
+                <span style="width:10px; height:10px; border-radius:50%; background:${dotColor}; display:inline-block;"></span>
+                ${escapeHtml(u)}
+              </span>
+              <span class="pill">${info.count} act · ${info.fotos} fot</span>
+            </div>
+            <div class="progress-bar-bg">
+              <div class="progress-bar-fill" style="width:${pct}%; background:${dotColor};"></div>
+            </div>
+            <div style="font-size:0.7rem; color:var(--text-muted); margin-top:5px;">
+              Última: ${escapeHtml(info.ultimaSubarea)} · ${escapeHtml(info.ultimaHora)}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const filtrados = getRegistrosFiltradosSupervisor();
+      const tbody = document.getElementById("supervisorRegistrosBody");
+      if (filtrados.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--text-muted); padding:14px;">Sin activos levantados para este filtro.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtrados.map((r) => {
+        const fotosLen = (r.fotos && r.fotos.length) || 0;
+        const estBadge = r.estado === "Habitada"
+          ? `<span style="color:var(--green); font-weight:700;">🟢 Habitada</span>`
+          : `<span style="color:var(--red); font-weight:700;">🔴 Deshabitada</span>`;
+
+        return `
+          <tr>
+            <td><strong>${escapeHtml(r.operador || "")}</strong></td>
+            <td><span class="tag-code">${escapeHtml(r.activo || "")}</span></td>
+            <td>${escapeHtml(r.inventario || "—")}</td>
+            <td>${escapeHtml(r.subarea || "General")}</td>
+            <td>${estBadge}</td>
+            <td>${fotosLen}</td>
+            <td>${escapeHtml(r.fecha || "")}</td>
+            <td>
+              <button type="button" class="btn-secondary btn-sm" onclick="enfocarPinEnMapa(${Number(r.lat)}, ${Number(r.lng)}, '${escapeHtml(r.activo)}')">📍 Ver</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function enfocarPinEnMapa(lat, lng, titulo) {
+      if (!map || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      map.setView([lat, lng], 18);
+      document.getElementById("mapContainer").scrollIntoView({ behavior: "smooth", block: "center" });
+      mostrarToast(`📍 Ubicación de ${titulo || "activo"} en mapa`);
     }
 
     function toggleTheme() {
@@ -1487,7 +1777,8 @@
 
       await enviarRegistroASupabase(obj);
 
-      renderizarPinesMapa();
+      renderizarPinesMapa(false);
+      if (state.esSupervisor || state.usuario === "Supervisor") renderizarPanelSupervisor();
       actualizarContadores();
 
       mostrarToast(`🟢 Activo ${obj.activo} guardado (${obj.fotos.length} fotos)`);
@@ -1579,12 +1870,33 @@
 
     function inicializarMapa() {
       map = L.map("mapContainer").setView([state.gps.lat, state.gps.lng], 15);
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      streetLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
         attribution: "© OpenStreetMap · FT ICSSA v2"
-      }).addTo(map);
+      });
+      satelliteLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 19,
+        attribution: "© Esri World Imagery · FT ICSSA v2"
+      });
+      streetLayer.addTo(map);
       markersLayer = L.layerGroup().addTo(map);
-      renderizarPinesMapa();
+      renderizarPinesMapa(false);
+    }
+
+    function alternarCapaMapa() {
+      if (!map || !streetLayer || !satelliteLayer) return;
+      const btn = document.getElementById("btnCapaMapa");
+      if (!state.capaSatelite) {
+        map.removeLayer(streetLayer);
+        satelliteLayer.addTo(map);
+        state.capaSatelite = true;
+        btn.textContent = "🗺️ Calle";
+      } else {
+        map.removeLayer(satelliteLayer);
+        streetLayer.addTo(map);
+        state.capaSatelite = false;
+        btn.textContent = "🛰️ Satélite";
+      }
     }
 
     function obtenerGPSActual() {
@@ -1624,17 +1936,27 @@
       if (map) map.setView([state.gps.lat, state.gps.lng], 17);
     }
 
-    function renderizarPinesMapa() {
+    function renderizarPinesMapa(ajustarVista = false) {
       if (!markersLayer) return;
       markersLayer.clearLayers();
-      Object.values(state.registrosVerdes).forEach((reg) => {
-        if (!reg.lat || !reg.lng) return;
-        const color = reg.estado === "Habitada" ? "#10b981" : "#ef4444";
-        const marker = L.circleMarker([reg.lat, reg.lng], {
+      const regs = getRegistrosFiltradosSupervisor();
+      const coords = [];
+
+      regs.forEach((reg) => {
+        const lat = Number(reg.lat);
+        const lng = Number(reg.lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+        coords.push([lat, lng]);
+
+        const fillColor = (state.esSupervisor && USER_COLORS[reg.operador])
+          ? USER_COLORS[reg.operador]
+          : (reg.estado === "Habitada" ? "#10b981" : "#ef4444");
+
+        const marker = L.circleMarker([lat, lng], {
           radius: 9,
           color: "#ffffff",
           weight: 2,
-          fillColor: color,
+          fillColor,
           fillOpacity: 0.95
         });
         const thumb = reg.fotos && reg.fotos[0] && reg.fotos[0].dataUrl
@@ -1642,11 +1964,24 @@
           : "";
         marker.bindPopup(`
           <strong>🟢 ${escapeHtml(reg.activo)}</strong><br>
+          Compañero: <strong>${escapeHtml(reg.operador || "")}</strong><br>
           ${escapeHtml(reg.subarea || "")} · <strong>${escapeHtml(reg.estado)}</strong> (${escapeHtml(reg.condicion || "Bueno")})<br>
-          <small>Por: ${escapeHtml(reg.operador || "")}</small>${thumb}
+          <small>${escapeHtml(reg.fecha || "")}</small>${thumb}
         `);
         marker.addTo(markersLayer);
       });
+
+      const legend = document.getElementById("mapLegendText");
+      if (state.esSupervisor) {
+        const filtroTxt = state.filtroUsuarioSupervisor === "ALL" ? "Todos los usuarios" : state.filtroUsuarioSupervisor;
+        legend.textContent = `Mostrando: ${filtroTxt} (${coords.length} pines)`;
+      } else {
+        legend.textContent = "🟢 Habitada · 🔴 Deshabitada";
+      }
+
+      if (ajustarVista && coords.length > 0 && map) {
+        map.fitBounds(coords, { padding: [30, 30], maxZoom: 17 });
+      }
     }
 
     function importarExcelBase(event) {
@@ -1683,7 +2018,7 @@
     }
 
     function exportarExcel() {
-      const registros = Object.values(state.registrosVerdes);
+      const registros = getRegistrosFiltradosSupervisor();
       if (registros.length === 0) {
         mostrarToast("Aún no hay activos guardados en verde para exportar");
         return;
@@ -1714,7 +2049,7 @@
     }
 
     async function descargarZipRespaldo() {
-      const registros = Object.values(state.registrosVerdes);
+      const registros = getRegistrosFiltradosSupervisor();
       if (registros.length === 0) {
         mostrarToast("Aún no hay fotos guardadas en verde para respaldar");
         return;
@@ -1755,7 +2090,7 @@
       localStorage.setItem("ft_icssa_supa_key", state.supaKey);
       cerrarModal("configModal");
       if (state.supaUrl && state.supaKey) {
-        sincronizarDesdeSupabase();
+        sincronizarDesdeSupabase(true);
         mostrarToast("☁️ Configuración de nube guardada");
       }
     }
@@ -1796,7 +2131,7 @@
       }
     }
 
-    async function sincronizarDesdeSupabase() {
+    async function sincronizarDesdeSupabase(notificar = false) {
       if (!state.supaUrl || !state.supaKey || !navigator.onLine) return;
       try {
         const resp = await fetch(`${state.supaUrl}/rest/v1/activos_levantados?select=*`, {
@@ -1809,11 +2144,23 @@
         const rows = await resp.json();
         if (Array.isArray(rows)) {
           rows.forEach((r) => {
-            if (r.activo) state.registrosVerdes[r.activo] = r;
+            if (r.activo) {
+              const localPrev = state.registrosVerdes[r.activo];
+              const fotosMerged = (r.fotos && r.fotos.length > 0)
+                ? r.fotos
+                : ((localPrev && localPrev.fotos) || []);
+              state.registrosVerdes[r.activo] = { ...r, fotos: fotosMerged };
+            }
           });
           await idbSet("registrosVerdes", state.registrosVerdes);
           actualizarContadores();
-          renderizarPinesMapa();
+          renderizarPinesMapa(false);
+          if (state.esSupervisor || state.usuario === "Supervisor") {
+            renderizarPanelSupervisor();
+            const syncLbl = document.getElementById("supLastSyncText");
+            if (syncLbl) syncLbl.textContent = "Sync: " + new Date().toLocaleTimeString("es-MX");
+          }
+          if (notificar) mostrarToast("☁️ Avance de compañeros sincronizado");
         }
       } catch (e) {
         console.warn("Error leyendo nube:", e);
@@ -1824,7 +2171,7 @@
       for (const reg of Object.values(state.registrosVerdes)) {
         await enviarRegistroASupabase(reg);
       }
-      await sincronizarDesdeSupabase();
+      await sincronizarDesdeSupabase(false);
     }
 
     function actualizarContadores() {
@@ -1867,7 +2214,7 @@
           const s = JSON.parse(savedSession);
           if (s && s.usuario) {
             state.usuario = s.usuario;
-            state.esSupervisor = !!s.esSupervisor;
+            state.esSupervisor = !!s.esSupervisor || s.usuario === "Supervisor";
             entrarApp();
           }
         } catch (e) {}
