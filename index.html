@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>FT ICSSA v2 — Control y Localización de Activos</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+
+  <!-- Leaflet Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- HTML5 QR/Barcode Scanner -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+  <!-- SheetJS (Excel .xlsx) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- piexifjs para metadatos EXIF en JPEG -->
+  <script src="https://cdn.jsdelivr.net/npm/piexifjs@1.0.6/piexif.min.js"></script>
+
+  <!-- JSZip para respaldo masivo en carpeta por fecha -->
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+
+  <!-- Supabase JS -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --border: #cbd5e1;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --success: #15803d;
+      --warning: #b45309;
+      --danger: #b91c1c;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    }
+
+    body.dark {
+      --bg: #0b1120;
+      --surface: #1e293b;
+      --surface-alt: #0f172a;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --border: #334155;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); transition: background 0.2s, color 0.2s; }
+
+    /* Login Screen */
+    #login-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .login-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      width: 100%;
+      max-width: 400px;
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+    .login-card img {
+      width: 84px;
+      height: 84px;
+      object-fit: contain;
+      border-radius: 12px;
+      margin-bottom: 10px;
+    }
+    .login-card h1 { font-size: 1.35rem; margin: 4px 0; }
+    .login-card p { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 18px; }
+
+    /* Header */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 900;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img { width: 38px; height: 38px; border-radius: 8px; object-fit: cover; }
+    .brand-title { font-weight: 700; font-size: 1rem; line-height: 1.1; }
+    .brand-sub { font-size: 0.75rem; color: var(--text-muted); }
+
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    /* Buttons & Inputs */
+    button, .btn {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    button:hover { opacity: 0.92; }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-success { background: var(--success); color: #fff; border-color: var(--success); }
+    .btn-warning { background: var(--warning); color: #fff; border-color: var(--warning); }
+    .btn-danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+    .btn-sm { padding: 5px 9px; font-size: 0.78rem; }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: 2px solid var(--primary);
+      border-color: var(--primary);
+    }
+    input[readonly], select:disabled {
+      background: var(--surface-alt);
+      opacity: 0.85;
+    }
+
+    /* Main Layout */
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 14px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    @media (min-width: 960px) {
+      .container.two-col {
+        grid-template-columns: 380px 1fr;
+        align-items: start;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+    .card-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      margin: 0 0 12px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    @media (max-width: 640px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    .field { margin-bottom: 10px; }
+    .field label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    /* Asset List */
+    .asset-list {
+      max-height: 460px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .asset-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      background: var(--surface-alt);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .asset-item.active { border-color: var(--primary); background: rgba(59, 130, 246, 0.12); }
+    .badge {
+      padding: 3px 7px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-pendiente { background: #fef3c7; color: #92400e; }
+    .badge-verificado { background: #dcfce7; color: #166534; }
+    .badge-no-localizado { background: #fee2e2; color: #991b1b; }
+
+    /* Photo Slots (10 posiciones en orden exacto) */
+    .photo-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .photo-slot {
+      border: 1.5px dashed var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      text-align: center;
+      background: var(--surface-alt);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 175px;
+    }
+    .photo-slot.required { border-color: var(--primary); }
+    .photo-slot.filled { border-style: solid; border-color: var(--success); }
+    .photo-slot-header {
+      font-size: 0.74rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .photo-preview {
+      width: 100%;
+      height: 105px;
+      object-fit: cover;
+      border-radius: 6px;
+      background: #0f172a;
+      margin: 4px 0;
+    }
+    .photo-actions {
+      display: flex;
+      gap: 4px;
+      justify-content: center;
+      margin-top: 4px;
+    }
+
+    /* Map */
+    #map {
+      width: 100%;
+      height: 290px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      z-index: 1;
+    }
+    .map-wrapper { position: relative; }
+    .btn-locate {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 500;
+      background: #ffffff;
+      color: #0f172a;
+      border: 1px solid #94a3b8;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+    }
+
+    /* Scanner Modal */
+    #scanner-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.75);
+      z-index: 1200;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-box {
+      background: var(--surface);
+      padding: 16px;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 440px;
+    }
+
+    /* Status bar */
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      background: var(--surface-alt);
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+
+    footer {
+      text-align: center;
+      padding: 18px 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border);
+      margin-top: 20px;
+      background: var(--surface);
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <!-- PANTALLA DE LOGIN -->
+  <div id="login-screen">
+    <div class="login-card">
+      <img src="logo-icssa.jpeg" alt="Logo ICSSA" onerror="this.style.display='none'" />
+      <h1>FT ICSSA v2</h1>
+      <p>Levantamiento y Localización de Activos en Campo</p>
+
+      <div class="field" style="text-align:left;">
+        <label for="login-user">Usuario / Clave de Acceso</label>
+        <input type="text" id="login-user" placeholder="Ej. 1 al 10 o Clave Supervisor" autocomplete="off" />
+      </div>
+      <div class="field" style="text-align:left;">
+        <label for="login-pass">Contraseña</label>
+        <input type="password" id="login-pass" placeholder="•••••" />
+      </div>
+      <button class="btn-primary" style="width:100%; margin-top:6px;" onclick="iniciarSesion()">Ingresar al Sistema</button>
+      <div id="login-error" style="color:var(--danger); font-size:0.82rem; margin-top:10px; font-weight:600;"></div>
+
+      <div style="margin-top:18px; font-size:0.74rem; color:var(--text-muted);">
+        Herramienta creada por Alejandro Basurto 2026 2027
+      </div>
+    </div>
+  </div>
+
+  <!-- APLICACIÓN PRINCIPAL -->
+  <div id="app-screen" class="hidden">
+    <header>
+      <div class="brand">
+        <img src="logo-icssa.jpeg" alt="ICSSA" onerror="this.style.display='none'" />
+        <div>
+          <div class="brand-title">FT ICSSA v2 <span id="role-badge" class="badge badge-verificado"></span></div>
+          <div class="brand-sub" id="user-label">Operador activo</div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button class="btn-sm" onclick="toggleTheme()" title="Cambiar tema claro/oscuro">🌓 Tema</button>
+        <button class="btn-sm btn-success" onclick="sincronizarSupabase()">☁️ Sincronizar</button>
+        <button class="btn-sm" onclick="descargarRespaldoFechaZip()">📦 Respaldo Hoy (ZIP)</button>
+        <button class="btn-sm btn-danger" onclick="cerrarSesion()">Salir</button>
+      </div>
+    </header>
+
+    <div class="container two-col">
+      <!-- PANEL IZQUIERDO: BÚSQUEDA, EXCEL, ESCÁNER Y LISTADO -->
+      <aside class="card">
+        <div class="card-title">
+          <span>📋 Padrón de Activos (<span id="total-count">0</span>)</span>
+          <button class="btn-sm btn-primary" onclick="nuevoActivoSNA()">+ Nuevo SNA</button>
+        </div>
+
+        <div class="field">
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="search-input" placeholder="Buscar por Activo, Descripción o Serie..." oninput="filtrarActivos()" />
+            <button class="btn-primary" onclick="abrirEscaner()" title="Escanear Código de Barras / QR">📷</button>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:8px;">
+          <select id="filter-status" onchange="filtrarActivos()">
+            <option value="TODOS">Todos los estatus</option>
+            <option value="PENDIENTE">Pendientes</option>
+            <option value="VERIFICADO">Verificados</option>
+            <option value="NO LOCALIZADO">No localizados</option>
+          </select>
+          <select id="filter-cc" onchange="filtrarActivos()">
+            <option value="TODOS">Todos los C.C.</option>
+          </select>
+        </div>
+
+        <!-- Herramientas de Base de Datos (Controladas por Rol) -->
+        <div id="supervisor-tools" class="card" style="background:var(--surface-alt); padding:10px; margin-bottom:10px;">
+          <div style="font-size:0.75rem; font-weight:700; margin-bottom:6px; color:var(--primary);">CONTROL DE BASE DE DATOS Y EXCEL</div>
+          <div class="grid-2">
+            <label class="btn btn-sm" style="margin:0;">
+              📥 Importar Excel/CSV
+              <input type="file" id="excel-upload" accept=".xlsx,.xls,.csv" class="hidden" onchange="importarExcel(event)" />
+            </label>
+            <button class="btn-sm btn-success" onclick="exportarExcel()">📤 Exportar Excel</button>
+          </div>
+          <div id="supervisor-only-actions" class="hidden" style="margin-top:6px; display:flex; gap:6px;">
+            <button class="btn-sm btn-warning" style="flex:1;" onclick="configurarSupabaseModal()">⚙️ Config. Supabase</button>
+            <button class="btn-sm btn-danger" onclick="limpiarBovedaLocal()">🗑️ Limpiar</button>
+          </div>
+        </div>
+
+        <div class="status-strip">
+          <span>✅ Verificados: <strong id="stat-verif">0</strong></span>
+          <span>⏳ Pendientes: <strong id="stat-pend">0</strong></span>
+          <span>📁 Carpeta local: <strong id="folder-date-label"></strong></span>
+        </div>
+
+        <div id="asset-list" class="asset-list"></div>
+      </aside>
+
+      <!-- PANEL DERECHO: FICHA TÉCNICA, JERARQUÍA, MAPA Y 10 FOTOS -->
+      <main class="card">
+        <div class="card-title">
+          <span>🛠️ Ficha de Levantamiento: <strong id="form-header-id" style="color:var(--primary);">Nuevo Registro</strong></span>
+          <div style="display:flex; gap:6px;">
+            <button class="btn-sm" onclick="siguientePendiente()">⏭️ Siguiente Pendiente</button>
+          </div>
+        </div>
+
+        <form id="asset-form" onsubmit="guardarActivo(event)">
+          <!-- Identificación principal -->
+          <div class="grid-3">
+            <div class="field">
+              <label for="f-activo">Número de Activo *</label>
+              <input type="text" id="f-activo" required placeholder="Ej. 01-11001234 o SNA-001" />
+            </div>
+            <div class="field">
+              <label for="f-estatus">Estatus en Campo *</label>
+              <select id="f-estatus" required>
+                <option value="PENDIENTE">PENDIENTE</option>
+                <option value="VERIFICADO">VERIFICADO</option>
+                <option value="NO LOCALIZADO">NO LOCALIZADO</option>
+                <option value="DAÑADO / BAJA">DAÑADO / BAJA</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-placa">¿Tiene Placa Física?</label>
+              <select id="f-placa">
+                <option value="SI">SÍ - LEGIBLE</option>
+                <option value="ILEGIBLE">SÍ - ILEGIBLE</option>
+                <option value="SIN PLACA">SIN PLACA (SNA)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="f-descripcion">Descripción del Activo *</label>
+            <input type="text" id="f-descripcion" required placeholder="Descripción técnica o comercial del bien" />
+          </div>
+
+          <!-- Jerarquía Corregida: Centro de Costo -> Área -> Subárea -->
+          <div class="grid-3">
+            <div class="field">
+              <label for="f-cc">1. Centro de Costo *</label>
+              <input type="text" id="f-cc" list="list-cc" required placeholder="Selecciona o escribe C.C." onchange="actualizarCascadaArea()" />
+              <datalist id="list-cc"></datalist>
+            </div>
+            <div class="field">
+              <label for="f-area">2. Área *</label>
+              <input type="text" id="f-area" list="list-area" required placeholder="Selecciona o escribe Área" onchange="actualizarCascadaSubarea()" />
+              <datalist id="list-area"></datalist>
+            </div>
+            <div class="field">
+              <label for="f-subarea">3. Subárea *</label>
+              <input type="text" id="f-subarea" list="list-subarea" required placeholder="Selecciona o escribe Subárea" />
+              <datalist id="list-subarea"></datalist>
+            </div>
+          </div>
+
+          <!-- Datos Técnicos -->
+          <div class="grid-3">
+            <div class="field">
+              <label for="f-marca">Marca</label>
+              <input type="text" id="f-marca" placeholder="Marca" />
+            </div>
+            <div class="field">
+              <label for="f-modelo">Modelo</label>
+              <input type="text" id="f-modelo" placeholder="Modelo" />
+            </div>
+            <div class="field">
+              <label for="f-serie">Número de Serie</label>
+              <input type="text" id="f-serie" placeholder="S/N" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="f-resguardante">Resguardante / Responsable</label>
+              <input type="text" id="f-resguardante" placeholder="Nombre del responsable" />
+            </div>
+            <div class="field">
+              <label for="f-observaciones">Observaciones de Campo</label>
+              <input type="text" id="f-observaciones" placeholder="Condiciones físicas, acceso, detalles..." />
+            </div>
+          </div>
+
+          <!-- Geolocalización y Mapa con Pines de Estado -->
+          <div class="card" style="background:var(--surface-alt); padding:10px; margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
+              <strong style="font-size:0.84rem;">📍 Ubicación GPS y Mapa de Activos</strong>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <input type="text" id="f-lat" placeholder="Latitud" style="width:115px; padding:5px 8px; font-size:0.8rem;" readonly />
+                <input type="text" id="f-lng" placeholder="Longitud" style="width:115px; padding:5px 8px; font-size:0.8rem;" readonly />
+                <button type="button" class="btn-sm btn-primary" onclick="obtenerGPSActual()">🎯 Mi Ubicación</button>
+              </div>
+            </div>
+            <div class="map-wrapper">
+              <button type="button" class="btn-sm btn-locate" onclick="centrarEnUsuario()">🧭 Centrar en mí</button>
+              <div id="map"></div>
+            </div>
+          </div>
+
+          <!-- Evidencia Fotográfica: 10 Posiciones en Orden Exacto (Mínimo 4 obligatorias) -->
+          <div class="card" style="background:var(--surface-alt); padding:10px; margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+              <div>
+                <strong style="font-size:0.86rem;">📸 Evidencia Fotográfica (Mínimo 4 obligatorias / 10 posiciones)</strong>
+                <div style="font-size:0.74rem; color:var(--text-muted);">
+                  Sello visible inferior derecho + Metadatos EXIF (Activo, Fecha/Hora, GPS) + Respaldo automático en carpeta local.
+                </div>
+              </div>
+              <span id="photo-counter" class="badge badge-pendiente">0 / 4 mín.</span>
+            </div>
+
+            <div id="photo-grid" class="photo-grid"></div>
+          </div>
+
+          <!-- Botones de Guardado -->
+          <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end;">
+            <button type="button" class="btn" onclick="limpiarFormulario()">Limpiar Campos</button>
+            <button type="submit" class="btn-primary" style="padding:11px 22px; font-size:0.95rem;">
+              💾 Guardar Registro y Respaldar Evidencia
+            </button>
+          </div>
+        </form>
+      </main>
+    </div>
+
+    <footer>
+      Herramienta creada por Alejandro Basurto 2026 2027 — ICSSA Control de Activos
+    </footer>
+  </div>
+
+  <!-- MODAL ESCÁNER QR / CÓDIGO DE BARRAS -->
+  <div id="scanner-modal">
+    <div class="modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <strong>📷 Escanear Etiqueta / QR</strong>
+        <button class="btn-sm btn-danger" onclick="cerrarEscaner()">Cerrar</button>
+      </div>
+      <div id="qr-reader" style="width:100%;"></div>
+    </div>
+  </div>
+
+  <!-- MODAL CONFIGURACIÓN SUPABASE (SOLO SUPERVISOR) -->
+  <div id="supa-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:1200; align-items:center; justify-content:center; padding:16px;">
+    <div class="modal-box">
+      <h3 style="margin-top:0;">⚙️ Credenciales Supabase</h3>
+      <p style="font-size:0.8rem; color:var(--text-muted);">Configura la URL y la Anon Key de tu proyecto para sincronizar en la nube.</p>
+      <div class="field">
+        <label>SUPABASE_URL</label>
+        <input type="text" id="cfg-supa-url" placeholder="https://tu-proyecto.supabase.co" />
+      </div>
+      <div class="field">
+        <label>SUPABASE_ANON_KEY</label>
+        <input type="text" id="cfg-supa-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." />
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button onclick="document.getElementById('supa-modal').style.display='none'">Cancelar</button>
+        <button class="btn-primary" onclick="guardarConfigSupabase()">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURACIÓN INICIAL Y CONSTANTES DE FT ICSSA v2
+    // =========================================================================
+    const DEFAULT_SUPABASE_URL = localStorage.getItem('icssa_supa_url') || '';
+    const DEFAULT_SUPABASE_KEY = localStorage.getItem('icssa_supa_key') || '';
+    let supabaseClient = null;
+
+    function initSupabase() {
+      const url = localStorage.getItem('icssa_supa_url') || DEFAULT_SUPABASE_URL;
+      const key = localStorage.getItem('icssa_supa_key') || DEFAULT_SUPABASE_KEY;
+      if (url && key && window.supabase) {
+        supabaseClient = window.supabase.createClient(url, key);
+      }
+    }
+    initSupabase();
+
+    // 10 Posiciones fotográficas en orden estricto (primeras 4 obligatorias)
+    const PHOTO_SLOTS = [
+      { code: 'ACT', label: '1. Placa / Activo (ACT)', required: true },
+      { code: 'FTE', label: '2. Vista Frontal (FTE)', required: true },
+      { code: 'DER', label: '3. Lateral Derecho (DER)', required: true },
+      { code: 'IZQ', label: '4. Lateral Izquierdo (IZQ)', required: true },
+      { code: 'POS', label: '5. Vista Posterior (POS)', required: false },
+      { code: 'PAN', label: '6. Panorámica / Entorno (PAN)', required: false },
+      { code: 'DET', label: '7. Detalle / Serie (DET)', required: false },
+      { code: 'VAR', label: '8. Adicional 1 (VAR)', required: false },
+      { code: 'VA2', label: '9. Adicional 2 (VA2)', required: false },
+      { code: 'VA3', label: '10. Adicional 3 (VA3)', required: false }
+    ];
+
+    let currentUser = null; // { id: '1'..'10' | 'SUPERVISOR', role: 'OPERADOR' | 'SUPERVISOR' }
+    let activosDB = [];
+    let currentAsset = null;
+    let currentPhotos = {}; // { ACT: { dataUrl, filename, timestamp, lat, lng }, ... }
+    let map = null;
+    let markersLayer = null;
+    let userMarker = null;
+    let html5QrCode = null;
+    let localDirHandle = null; // File System Access API para carpeta local automática
+
+    // =========================================================================
+    // BÓVEDA LOCAL (INDEXEDDB) PARA EVITAR PÉRDIDA DE FOTOS Y DATOS SIN CONEXIÓN
+    // =========================================================================
+    const DB_NAME = 'FT_ICSSA_V2_VAULT';
+    const DB_VERSION = 1;
+    let idb = null;
+
+    function openVault() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('activos')) {
+            db.createObjectStore('activos', { keyPath: 'activo' });
+          }
+          if (!db.objectStoreNames.contains('fotos_respaldo')) {
+            db.createObjectStore('fotos_respaldo', { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = (e) => { idb = e.target.result; resolve(idb); };
+        req.onerror = (e) => reject(e);
+      });
+    }
+
+    async function vaultPut(storeName, item) {
+      if (!idb) await openVault();
+      return new Promise((resolve, reject) => {
+        const tx = idb.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).put(item);
+        tx.oncomplete = () => resolve();
+        tx.onerror = (e) => reject(e);
+      });
+    }
+
+    async function vaultGetAll(storeName) {
+      if (!idb) await openVault();
+      return new Promise((resolve, reject) => {
+        const tx = idb.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = (e) => reject(e);
+      });
+    }
+
+    // =========================================================================
+    // CONTROL DE ACCESO Y CANDADOS ANTI-MANIPULACIÓN
+    // =========================================================================
+    function iniciarSesion() {
+      const u = document.getElementById('login-user').value.trim().toUpperCase();
+      const p = document.getElementById('login-pass').value.trim();
+      const errEl = document.getElementById('login-error');
+
+      // Acceso Supervisor
+      if (p === 'A290280B' || (u === 'SUPERVISOR' && p === 'A290280B')) {
+        currentUser = { id: u || 'SUPERVISOR', role: 'SUPERVISOR' };
+      } else {
+        // Usuarios 1 al 10 con contraseña 12345
+        const num = parseInt(u, 10);
+        if (!isNaN(num) && num >= 1 && num <= 10 && String(num) === u && p === '12345') {
+          currentUser = { id: 'Operador ' + num, role: 'OPERADOR' };
+        } else {
+          errEl.textContent = 'Credenciales inválidas. Usa usuario 1–10 con clave de operador o acceso de supervisor.';
+          return;
+        }
+      }
+
+      errEl.textContent = '';
+      sessionStorage.setItem('icssa_session', JSON.stringify(currentUser));
+      activarInterfaz();
+    }
+
+    function cerrarSesion() {
+      sessionStorage.removeItem('icssa_session');
+      location.reload();
+    }
+
+    async function activarInterfaz() {
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-screen').classList.remove('hidden');
+
+      document.getElementById('user-label').textContent = currentUser.id;
+      const badge = document.getElementById('role-badge');
+      badge.textContent = currentUser.role;
+
+      // Candados anti-manipulación para personal flotante (OPERADOR)
+      const supActions = document.getElementById('supervisor-only-actions');
+      if (currentUser.role === 'SUPERVISOR') {
+        supActions.classList.remove('hidden');
+        supActions.style.display = 'flex';
+      } else {
+        supActions.classList.add('hidden');
+      }
+
+      document.getElementById('folder-date-label').textContent = getFechaCarpeta();
+
+      await openVault();
+      activosDB = await vaultGetAll('activos');
+      renderPhotoSlots();
+      initMap();
+      actualizarFiltrosYJerarquia();
+      filtrarActivos();
+      obtenerGPSActual(true);
+    }
+
+    // Restaurar sesión si sigue activa
+    window.addEventListener('DOMContentLoaded', () => {
+      if (localStorage.getItem('icssa_theme') === 'dark') {
+        document.body.classList.add('dark');
+      }
+      const saved = sessionStorage.getItem('icssa_session');
+      if (saved) {
+        currentUser = JSON.parse(saved);
+        activarInterfaz();
+      }
+    });
+
+    function toggleTheme() {
+      document.body.classList.toggle('dark');
+      localStorage.setItem('icssa_theme', document.body.classList.contains('dark') ? 'dark' : 'light');
+    }
+
+    // =========================================================================
+    // FECHAS, CONSECUTIVOS SNA Y JERARQUÍA C.C. -> ÁREA -> SUBÁREA
+    // =========================================================================
+    function getFechaCarpeta() {
+      const d = new Date();
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function getTimestampLegible() {
+      const d = new Date();
+      return d.toLocaleString('es-MX', {
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      });
+    }
+
+    function generarSiguienteSNA() {
+      let maxNum = 0;
+      activosDB.forEach(a => {
+        const m = String(a.activo || '').match(/^SNA-(\d+)$/i);
+        if (m) {
+          const n = parseInt(m[1], 10);
+          if (n > maxNum) maxNum = n;
+        }
+      });
+      return 'SNA-' + String(maxNum + 1).padStart(4, '0');
+    }
+
+    function nuevoActivoSNA() {
+      limpiarFormulario();
+      const sna = generarSiguienteSNA();
+      document.getElementById('f-activo').value = sna;
+      document.getElementById('f-placa').value = 'SIN PLACA';
+      document.getElementById('form-header-id').textContent = sna + ' (Nuevo SNA)';
+      obtenerGPSActual(true);
+    }
+
+    function actualizarFiltrosYJerarquia() {
+      const ccs = [...new Set(activosDB.map(a => a.cc).filter(Boolean))].sort();
+      const filterCc = document.getElementById('filter-cc');
+      const prev = filterCc.value;
+      filterCc.innerHTML = '<option value="TODOS">Todos los C.C.</option>' +
+        ccs.map(c => `<option value="${c}">${c}</option>`).join('');
+      if (ccs.includes(prev)) filterCc.value = prev;
+
+      document.getElementById('list-cc').innerHTML = ccs.map(c => `<option value="${c}">`).join('');
+      actualizarCascadaArea();
+    }
+
+    function actualizarCascadaArea() {
+      const ccVal = document.getElementById('f-cc').value.trim();
+      const filtrados = ccVal ? activosDB.filter(a => a.cc === ccVal) : activosDB;
+      const areas = [...new Set(filtrados.map(a => a.area).filter(Boolean))].sort();
+      document.getElementById('list-area').innerHTML = areas.map(ar => `<option value="${ar}">`).join('');
+      actualizarCascadaSubarea();
+    }
+
+    function actualizarCascadaSubarea() {
+      const ccVal = document.getElementById('f-cc').value.trim();
+      const areaVal = document.getElementById('f-area').value.trim();
+      const filtrados = activosDB.filter(a => (!ccVal || a.cc === ccVal) && (!areaVal || a.area === areaVal));
+      const subareas = [...new Set(filtrados.map(a => a.subarea).filter(Boolean))].sort();
+      document.getElementById('list-subarea').innerHTML = subareas.map(s => `<option value="${s}">`).join('');
+    }
+
+    // =========================================================================
+    // IMPORTACIÓN Y EXPORTACIÓN EXCEL (.XLSX / .CSV)
+    // =========================================================================
+    function importarExcel(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const wb = XLSX.read(e.target.result, { type: 'array' });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+        let count = 0;
+        for (const r of rows) {
+          const activo = String(r.activo || r.ACTIVO || r['Numero de Activo'] || r['NÚMERO DE ACTIVO'] || '').trim();
+          if (!activo) continue;
+
+          const item = {
+            activo,
+            descripcion: String(r.descripcion || r.DESCRIPCION || r['Descripción'] || '').trim(),
+            cc: String(r.cc || r.CC || r['Centro de Costo'] || r['CENTRO DE COSTO'] || '').trim(),
+            area: String(r.area || r.AREA || r['Área'] || '').trim(),
+            subarea: String(r.subarea || r.SUBAREA || r['Subárea'] || '').trim(),
+            marca: String(r.marca || r.MARCA || '').trim(),
+            modelo: String(r.modelo || r.MODELO || '').trim(),
+            serie: String(r.serie || r.SERIE || '').trim(),
+            resguardante: String(r.resguardante || r.RESGUARDANTE || '').trim(),
+            estatus: String(r.estatus || r.ESTATUS || 'PENDIENTE').trim().toUpperCase(),
+            placa: String(r.placa || r.PLACA || 'SI').trim().toUpperCase(),
+            observaciones: String(r.observaciones || r.OBSERVACIONES || '').trim(),
+            lat: r.lat || r.LAT || '',
+            lng: r.lng || r.LNG || '',
+            fotos: {},
+            actualizado_por: r.actualizado_por || '',
+            fecha_actualizacion: r.fecha_actualizacion || ''
+          };
+          await vaultPut('activos', item);
+          count++;
+        }
+
+        activosDB = await vaultGetAll('activos');
+        actualizarFiltrosYJerarquia();
+        filtrarActivos();
+        actualizarPinesMapa();
+        alert(`Se importaron ${count} activos correctamente.`);
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function exportarExcel() {
+      const data = activosDB.map(a => ({
+        ACTIVO: a.activo,
+        ESTATUS: a.estatus,
+        PLACA: a.placa || 'SI',
+        DESCRIPCION: a.descripcion,
+        CENTRO_DE_COSTO: a.cc,
+        AREA: a.area,
+        SUBAREA: a.subarea,
+        MARCA: a.marca,
+        MODELO: a.modelo,
+        SERIE: a.serie,
+        RESGUARDANTE: a.resguardante,
+        OBSERVACIONES: a.observaciones,
+        LATITUD: a.lat,
+        LONGITUD: a.lng,
+        FOTOS_CAPTURADAS: Object.keys(a.fotos || {}).length,
+        NOMBRES_FOTOS: Object.values(a.fotos || {}).map(f => f.filename).join(', '),
+        OPERADOR: a.actualizado_por || '',
+        FECHA_VERIFICACION: a.fecha_actualizacion || ''
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(data);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Inventario_ICSSA');
+      XLSX.writeFile(wb, `FT_ICSSA_v2_${getFechaCarpeta()}.xlsx`);
+    }
+
+    // =========================================================================
+    // LISTADO, FILTRADO Y SELECCIÓN DE ACTIVOS
+    // =========================================================================
+    function filtrarActivos() {
+      const q = document.getElementById('search-input').value.trim().toLowerCase();
+      const st = document.getElementById('filter-status').value;
+      const cc = document.getElementById('filter-cc').value;
+
+      const verif = activosDB.filter(a => a.estatus === 'VERIFICADO').length;
+      const pend = activosDB.filter(a => a.estatus === 'PENDIENTE').length;
+      document.getElementById('total-count').textContent = activosDB.length;
+      document.getElementById('stat-verif').textContent = verif;
+      document.getElementById('stat-pend').textContent = pend;
+
+      const listEl = document.getElementById('asset-list');
+      const filtrados = activosDB.filter(a => {
+        const matchQ = !q ||
+          String(a.activo).toLowerCase().includes(q) ||
+          String(a.descripcion).toLowerCase().includes(q) ||
+          String(a.serie).toLowerCase().includes(q);
+        const matchSt = st === 'TODOS' || a.estatus === st;
+        const matchCc = cc === 'TODOS' || a.cc === cc;
+        return matchQ && matchSt && matchCc;
+      });
+
+      listEl.innerHTML = filtrados.slice(0, 200).map(a => {
+        const badgeClass = a.estatus === 'VERIFICADO' ? 'badge-verificado'
+          : (a.estatus === 'NO LOCALIZADO' ? 'badge-no-localizado' : 'badge-pendiente');
+        const activeClass = (currentAsset && currentAsset.activo === a.activo) ? 'active' : '';
+        return `
+          <div class="asset-item ${activeClass}" onclick="cargarActivo('${a.activo.replace(/'/g, "\'")}')">
+            <div style="min-width:0;">
+              <div style="font-weight:700; font-size:0.86rem;">${a.activo}</div>
+              <div style="font-size:0.76rem; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                ${a.descripcion || 'Sin descripción'}
+              </div>
+              <div style="font-size:0.7rem; color:var(--text-muted);">${a.cc || '-'} › ${a.area || '-'}</div>
+            </div>
+            <span class="badge ${badgeClass}">${a.estatus}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function cargarActivo(codigo) {
+      const item = activosDB.find(a => a.activo === codigo);
+      if (!item) return;
+      currentAsset = item;
+
+      document.getElementById('form-header-id').textContent = item.activo;
+      const activoInput = document.getElementById('f-activo');
+      activoInput.value = item.activo;
+      // Candado anti-manipulación: el operador no puede alterar códigos existentes del padrón
+      activoInput.readOnly = (currentUser.role !== 'SUPERVISOR' && !item.activo.startsWith('SNA-'));
+
+      document.getElementById('f-estatus').value = item.estatus || 'PENDIENTE';
+      document.getElementById('f-placa').value = item.placa || 'SI';
+      document.getElementById('f-descripcion').value = item.descripcion || '';
+      document.getElementById('f-cc').value = item.cc || '';
+      actualizarCascadaArea();
+      document.getElementById('f-area').value = item.area || '';
+      actualizarCascadaSubarea();
+      document.getElementById('f-subarea').value = item.subarea || '';
+      document.getElementById('f-marca').value = item.marca || '';
+      document.getElementById('f-modelo').value = item.modelo || '';
+      document.getElementById('f-serie').value = item.serie || '';
+      document.getElementById('f-resguardante').value = item.resguardante || '';
+      document.getElementById('f-observaciones').value = item.observaciones || '';
+      document.getElementById('f-lat').value = item.lat || '';
+      document.getElementById('f-lng').value = item.lng || '';
+
+      currentPhotos = JSON.parse(JSON.stringify(item.fotos || {}));
+      renderPhotoSlots();
+      filtrarActivos();
+
+      if (item.lat && item.lng && map) {
+        map.setView([parseFloat(item.lat), parseFloat(item.lng)], 18);
+      }
+    }
+
+    function siguientePendiente() {
+      const pend = activosDB.find(a => a.estatus === 'PENDIENTE' && (!currentAsset || a.activo !== currentAsset.activo));
+      if (pend) cargarActivo(pend.activo);
+      else alert('No hay más activos pendientes en la lista.');
+    }
+
+    function limpiarFormulario() {
+      currentAsset = null;
+      currentPhotos = {};
+      document.getElementById('asset-form').reset();
+      document.getElementById('f-activo').readOnly = false;
+      document.getElementById('form-header-id').textContent = 'Nuevo Registro';
+      renderPhotoSlots();
+    }
+
+    // =========================================================================
+    // CAPTURA DE FOTOS + SELLO VISIBLE INFERIOR DERECHO + METADATOS EXIF + RESPALDO
+    // =========================================================================
+    function renderPhotoSlots() {
+      const grid = document.getElementById('photo-grid');
+      const totalCapturadas = Object.keys(currentPhotos).length;
+      const counter = document.getElementById('photo-counter');
+      counter.textContent = `${totalCapturadas} / 4 mín. (${totalCapturadas}/10)`;
+      counter.className = totalCapturadas >= 4 ? 'badge badge-verificado' : 'badge badge-pendiente';
+
+      grid.innerHTML = PHOTO_SLOTS.map(slot => {
+        const photo = currentPhotos[slot.code];
+        const cls = `photo-slot ${slot.required ? 'required' : ''} ${photo ? 'filled' : ''}`;
+        return `
+          <div class="${cls}">
+            <div class="photo-slot-header">
+              <span>${slot.label}</span>
+              ${slot.required ? '<span style="color:var(--primary);">*</span>' : ''}
+            </div>
+            ${photo
+              ? `<img src="${photo.dataUrl}" class="photo-preview" alt="${slot.code}" />
+                 <div style="font-size:0.65rem; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis;">${photo.filename}</div>`
+              : `<div class="photo-preview" style="display:flex; align-items:center; justify-content:center; color:#94a3b8; font-size:0.75rem;">Sin foto</div>`
+            }
+            <div class="photo-actions">
+              <label class="btn btn-sm btn-primary" style="margin:0; flex:1;">
+                📷 ${photo ? 'Retomar' : 'Tomar'}
+                <input type="file" accept="image/*" capture="environment" class="hidden" onchange="procesarFoto(event, '${slot.code}')" />
+              </label>
+              ${photo && currentUser.role === 'SUPERVISOR'
+                ? `<button type="button" class="btn-sm btn-danger" onclick="eliminarFoto('${slot.code}')">✕</button>`
+                : ''
+              }
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function eliminarFoto(code) {
+      delete currentPhotos[code];
+      renderPhotoSlots();
+    }
+
+    function decimalToDmsRational(degFloat) {
+      const absolute = Math.abs(degFloat);
+      const degrees = Math.floor(absolute);
+      const minutesNotTruncated = (absolute - degrees) * 60;
+      const minutes = Math.floor(minutesNotTruncated);
+      const seconds = Math.round((minutesNotTruncated - minutes) * 60 * 100);
+      return [[degrees, 1], [minutes, 1], [seconds, 100]];
+    }
+
+    async function procesarFoto(event, slotCode) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const activoCode = document.getElementById('f-activo').value.trim() || 'SIN_ACTIVO';
+      const lat = document.getElementById('f-lat').value.trim() || '0.000000';
+      const lng = document.getElementById('f-lng').value.trim() || '0.000000';
+      const timestamp = getTimestampLegible();
+      const filename = `${activoCode}_${slotCode}.jpg`;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = async () => {
+          const canvas = document.createElement('canvas');
+          const maxW = 1600;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          // Sello visible en la esquina inferior derecha
+          const lines = [
+            `ICSSA | ACTIVO: ${activoCode} [${slotCode}]`,
+            `FECHA: ${timestamp}`,
+            `GPS: ${lat}, ${lng} | OP: ${currentUser.id}`
+          ];
+          const fontSize = Math.max(15, Math.round(canvas.width * 0.019));
+          ctx.font = `bold ${fontSize}px monospace`;
+          const padding = Math.round(fontSize * 0.65);
+          const lineHeight = Math.round(fontSize * 1.28);
+
+          let maxTextW = 0;
+          lines.forEach(l => {
+            const w = ctx.measureText(l).width;
+            if (w > maxTextW) maxTextW = w;
+          });
+
+          const boxW = maxTextW + padding * 2;
+          const boxH = lines.length * lineHeight + padding * 1.5;
+          const boxX = canvas.width - boxW - 14;
+          const boxY = canvas.height - boxH - 14;
+
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+          ctx.fillRect(boxX, boxY, boxW, boxH);
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+          ctx.fillStyle = '#ffffff';
+          lines.forEach((line, idx) => {
+            ctx.fillText(line, boxX + padding, boxY + padding + (idx + 0.85) * lineHeight);
+          });
+
+          let jpegDataUrl = canvas.toDataURL('image/jpeg', 0.88);
+
+          // Incrustar metadatos EXIF (Activo, Fecha/Hora y GPS)
+          try {
+            if (window.piexif) {
+              const exifObj = { '0th': {}, 'Exif': {}, 'GPS': {} };
+              exifObj['0th'][piexif.ImageIFD.ImageDescription] = `Activo:${activoCode}|Slot:${slotCode}|Op:${currentUser.id}`;
+              exifObj['0th'][piexif.ImageIFD.Software] = 'FT ICSSA v2 - Alejandro Basurto';
+              exifObj['0th'][piexif.ImageIFD.DateTime] = timestamp;
+              exifObj['Exif'][piexif.ExifIFD.UserComment] = `ICSSA|${activoCode}|${slotCode}|${timestamp}|${lat},${lng}`;
+
+              const latNum = parseFloat(lat);
+              const lngNum = parseFloat(lng);
+              if (!isNaN(latNum) && !isNaN(lngNum) && (latNum !== 0 || lngNum !== 0)) {
+                exifObj['GPS'][piexif.GPSIFD.GPSLatitudeRef] = latNum >= 0 ? 'N' : 'S';
+                exifObj['GPS'][piexif.GPSIFD.GPSLatitude] = decimalToDmsRational(latNum);
+                exifObj['GPS'][piexif.GPSIFD.GPSLongitudeRef] = lngNum >= 0 ? 'E' : 'W';
+                exifObj['GPS'][piexif.GPSIFD.GPSLongitude] = decimalToDmsRational(lngNum);
+              }
+              const exifBytes = piexif.dump(exifObj);
+              jpegDataUrl = piexif.insert(exifBytes, jpegDataUrl);
+            }
+          } catch (exifErr) {
+            console.warn('EXIF warning:', exifErr);
+          }
+
+          const photoRecord = {
+            dataUrl: jpegDataUrl,
+            filename,
+            slot: slotCode,
+            activo: activoCode,
+            fechaCarpeta: getFechaCarpeta(),
+            timestamp,
+            lat,
+            lng
+          };
+
+          currentPhotos[slotCode] = photoRecord;
+          renderPhotoSlots();
+
+          // Guardar respaldo inmediato en Bóveda Local (IndexedDB) por fecha
+          await vaultPut('fotos_respaldo', {
+            id: `${getFechaCarpeta()}_${filename}`,
+            ...photoRecord
+          });
+
+          // Si el usuario vinculó carpeta local en Windows/Android, escribir archivo directo
+          await guardarEnCarpetaLocal(photoRecord);
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function guardarEnCarpetaLocal(photoRecord) {
+      try {
+        if (!localDirHandle && window.showDirectoryPicker) {
+          // Opcional: si ya dio permiso antes se usa sin molestar
+          return;
+        }
+        if (localDirHandle) {
+          const dateDir = await localDirHandle.getDirectoryHandle(`ICSSA_${photoRecord.fechaCarpeta}`, { create: true });
+          const fileHandle = await dateDir.getFileHandle(photoRecord.filename, { create: true });
+          const writable = await fileHandle.createWritable();
+          const res = await fetch(photoRecord.dataUrl);
+          const blob = await res.blob();
+          await writable.write(blob);
+          await writable.close();
+        }
+      } catch (err) {
+        console.warn('Respaldo directo en carpeta local omitido:', err);
+      }
+    }
+
+    async function descargarRespaldoFechaZip() {
+      const hoy = getFechaCarpeta();
+      const todas = await vaultGetAll('fotos_respaldo');
+      const deHoy = todas.filter(f => f.fechaCarpeta === hoy);
+
+      if (deHoy.length === 0) {
+        alert(`No hay fotos respaldadas hoy (${hoy}) en la bóveda local.`);
+        return;
+      }
+
+      const zip = new JSZip();
+      const folder = zip.folder(`Respaldo_ICSSA_${hoy}`);
+      deHoy.forEach(f => {
+        const base64Data = f.dataUrl.split(',')[1];
+        folder.file(f.filename, base64Data, { base64: true });
+      });
+
+      const blob = await zip.generateAsync({ type: 'blob' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Respaldo_ICSSA_${hoy}.zip`;
+      a.click();
+    }
+
+    // =========================================================================
+    // GUARDADO DE REGISTRO Y VALIDACIÓN DE 4 FOTOS MÍNIMAS
+    // =========================================================================
+    async function guardarActivo(event) {
+      event.preventDefault();
+
+      const estatus = document.getElementById('f-estatus').value;
+      const numFotos = Object.keys(currentPhotos).length;
+
+      // Exigir mínimo 4 fotos para marcar como VERIFICADO
+      if (estatus === 'VERIFICADO' && numFotos < 4) {
+        alert(`Para guardar como VERIFICADO debes capturar al menos las 4 fotos obligatorias (llevas ${numFotos}).`);
+        return;
+      }
+
+      const activo = document.getElementById('f-activo').value.trim();
+      const record = {
+        activo,
+        estatus,
+        placa: document.getElementById('f-placa').value,
+        descripcion: document.getElementById('f-descripcion').value.trim(),
+        cc: document.getElementById('f-cc').value.trim(),
+        area: document.getElementById('f-area').value.trim(),
+        subarea: document.getElementById('f-subarea').value.trim(),
+        marca: document.getElementById('f-marca').value.trim(),
+        modelo: document.getElementById('f-modelo').value.trim(),
+        serie: document.getElementById('f-serie').value.trim(),
+        resguardante: document.getElementById('f-resguardante').value.trim(),
+        observaciones: document.getElementById('f-observaciones').value.trim(),
+        lat: document.getElementById('f-lat').value.trim(),
+        lng: document.getElementById('f-lng').value.trim(),
+        fotos: currentPhotos,
+        actualizado_por: currentUser.id,
+        fecha_actualizacion: getTimestampLegible()
+      };
+
+      await vaultPut('activos', record);
+      activosDB = await vaultGetAll('activos');
+      currentAsset = record;
+
+      actualizarFiltrosYJerarquia();
+      filtrarActivos();
+      actualizarPinesMapa();
+
+      if (supabaseClient) {
+        sincronizarRegistroSupabase(record);
+      }
+
+      alert(`Activo ${activo} guardado y respaldado localmente (${numFotos} fotos).`);
+    }
+
+    // =========================================================================
+    // MAPA CON PINES POR ESTATUS Y BOTÓN DE UBICACIÓN
+    // =========================================================================
+    function initMap() {
+      if (map) return;
+      // Coordenadas base Sonora / Nacozari - Mexcobre
+      map = L.map('map').setView([30.375, -109.685], 14);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap'
+      }).addTo(map);
+
+      markersLayer = L.layerGroup().addTo(map);
+      actualizarPinesMapa();
+    }
+
+    function crearIconoPin(estatus) {
+      const color = estatus === 'VERIFICADO' ? '#16a34a'
+        : (estatus === 'NO LOCALIZADO' ? '#dc2626' : '#f59e0b');
+      return L.divIcon({
+        className: 'custom-pin',
+        html: `<div style="background:${color}; width:16px; height:16px; border-radius:50%; border:2.5px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,0.5);"></div>`,
+        iconSize: [16, 16],
+        iconAnchor: [8, 8]
+      });
+    }
+
+    function actualizarPinesMapa() {
+      if (!markersLayer) return;
+      markersLayer.clearLayers();
+      activosDB.forEach(a => {
+        const lat = parseFloat(a.lat);
+        const lng = parseFloat(a.lng);
+        if (!isNaN(lat) && !isNaN(lng)) {
+          const m = L.marker([lat, lng], { icon: crearIconoPin(a.estatus) });
+          m.bindPopup(`<strong>${a.activo}</strong><br>${a.descripcion || ''}<br>Estatus: <b>${a.estatus}</b>`);
+          m.on('click', () => cargarActivo(a.activo));
+          markersLayer.addLayer(m);
+        }
+      });
+    }
+
+    function obtenerGPSActual(silencioso = false) {
+      if (!navigator.geolocation) {
+        if (!silencioso) alert('Este dispositivo no soporta geolocalización GPS.');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude.toFixed(6);
+          const lng = pos.coords.longitude.toFixed(6);
+          document.getElementById('f-lat').value = lat;
+          document.getElementById('f-lng').value = lng;
+
+          if (map) {
+            if (userMarker) map.removeLayer(userMarker);
+            userMarker = L.circleMarker([lat, lng], {
+              radius: 8, color: '#1d4ed8', fillColor: '#3b82f6', fillOpacity: 0.9
+            }).addTo(map).bindPopup('Tu ubicación actual');
+            map.setView([lat, lng], 18);
+          }
+        },
+        (err) => {
+          if (!silencioso) alert('No se pudo obtener la ubicación GPS. Verifica los permisos de ubicación.');
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    function centrarEnUsuario() {
+      obtenerGPSActual(false);
+    }
+
+    // =========================================================================
+    // ESCÁNER DE CÓDIGO DE BARRAS / QR
+    // =========================================================================
+    function abrirEscaner() {
+      document.getElementById('scanner-modal').style.display = 'flex';
+      html5QrCode = new Html5Qrcode('qr-reader');
+      html5QrCode.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 250, height: 180 } },
+        (decodedText) => {
+          cerrarEscaner();
+          document.getElementById('search-input').value = decodedText.trim();
+          filtrarActivos();
+          const exact = activosDB.find(a => a.activo.toLowerCase() === decodedText.trim().toLowerCase());
+          if (exact) cargarActivo(exact.activo);
+        },
+        () => {}
+      ).catch(() => {
+        alert('No se pudo iniciar la cámara para escanear.');
+        cerrarEscaner();
+      });
+    }
+
+    function cerrarEscaner() {
+      document.getElementById('scanner-modal').style.display = 'none';
+      if (html5QrCode) {
+        html5QrCode.stop().catch(() => {});
+        html5QrCode = null;
+      }
+    }
+
+    // =========================================================================
+    // SINCRONIZACIÓN CON SUPABASE
+    // =========================================================================
+    function configurarSupabaseModal() {
+      document.getElementById('cfg-supa-url').value = localStorage.getItem('icssa_supa_url') || '';
+      document.getElementById('cfg-supa-key').value = localStorage.getItem('icssa_supa_key') || '';
+      document.getElementById('supa-modal').style.display = 'flex';
+    }
+
+    function guardarConfigSupabase() {
+      const url = document.getElementById('cfg-supa-url').value.trim();
+      const key = document.getElementById('cfg-supa-key').value.trim();
+      localStorage.setItem('icssa_supa_url', url);
+      localStorage.setItem('icssa_supa_key', key);
+      initSupabase();
+      document.getElementById('supa-modal').style.display = 'none';
+      alert('Configuración de Supabase guardada.');
+    }
+
+    async function sincronizarRegistroSupabase(record) {
+      if (!supabaseClient) return;
+      try {
+        const payload = { ...record };
+        // Se envían metadatos y nombres de foto; las imágenes pesadas quedan respaldadas en bóveda/storage
+        payload.fotos_meta = Object.values(record.fotos || {}).map(f => ({
+          slot: f.slot, filename: f.filename, timestamp: f.timestamp, lat: f.lat, lng: f.lng
+        }));
+        delete payload.fotos;
+        await supabaseClient.from('activos_icssa').upsert(payload, { onConflict: 'activo' });
+      } catch (err) {
+        console.warn('Error al sincronizar registro con Supabase:', err);
+      }
+    }
+
+    async function sincronizarSupabase() {
+      if (!supabaseClient) {
+        alert('Supabase no está configurado aún. Un supervisor puede ingresar la URL y Anon Key en "Config. Supabase".');
+        return;
+      }
+      let enviados = 0;
+      for (const a of activosDB) {
+        if (a.estatus !== 'PENDIENTE') {
+          await sincronizarRegistroSupabase(a);
+          enviados++;
+        }
+      }
+      alert(`Sincronización completada: ${enviados} registros verificados enviados a Supabase.`);
+    }
+
+    async function limpiarBovedaLocal() {
+      if (!confirm('¿Seguro que deseas borrar la base local de este dispositivo? Asegúrate de haber exportado el Excel y respaldo ZIP primero.')) return;
+      const req = indexedDB.deleteDatabase(DB_NAME);
+      req.onsuccess = () => location.reload();
+    }
+
+    // Registrar Service Worker para funcionamiento offline
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>
