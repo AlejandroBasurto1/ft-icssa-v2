@@ -4,8 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FT ICSSA v2" />
   <title>FT ICSSA v2 · Control y Levantamiento de Activos</title>
+
   <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link id="appleTouchIcon" rel="apple-touch-icon" href="icon.svg" />
+
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -70,7 +78,7 @@
     }
     .login-card {
       width: 100%;
-      max-width: 400px;
+      max-width: 410px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 18px;
@@ -99,6 +107,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      flex-wrap: wrap;
     }
     .header-title { font-weight: 800; font-size: 1rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .header-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -113,6 +122,30 @@
     .pill.online { border-color: var(--green); color: var(--green); }
     .pill.offline { border-color: var(--amber); color: var(--amber); }
     .pill.sup { border-color: var(--primary); color: var(--primary); }
+
+    .install-banner {
+      background: linear-gradient(90deg, rgba(29, 78, 216, 0.22), rgba(16, 185, 129, 0.18));
+      border: 1.5px solid var(--primary);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .install-banner-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .install-icon-preview {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
 
     .container { max-width: 860px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 14px; }
     .card {
@@ -394,6 +427,25 @@
       overflow-y: auto;
     }
 
+    .install-steps-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+      font-size: 0.84rem;
+    }
+    .install-steps-box h4 {
+      margin: 0 0 6px;
+      color: var(--primary);
+      font-size: 0.9rem;
+    }
+    .install-steps-box ol {
+      margin: 0;
+      padding-left: 18px;
+    }
+    .install-steps-box li { margin-bottom: 4px; }
+
     footer {
       text-align: center;
       font-size: 0.78rem;
@@ -422,9 +474,14 @@
 
   <section id="loginScreen" class="login-screen">
     <div class="login-card">
-      <span class="brand-badge">ICSSA · CAMPO</span>
-      <h2 style="margin:10px 0 4px;">FT ICSSA v2</h2>
-      <p style="margin:0 0 16px; font-size:0.85rem; color:var(--text-muted);">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+        <div>
+          <span class="brand-badge">ICSSA · CAMPO</span>
+          <h2 style="margin:10px 0 4px;">FT ICSSA v2</h2>
+        </div>
+        <img src="icon.svg" alt="Icono FT ICSSA v2" style="width:58px; height:58px; border-radius:14px; box-shadow:0 4px 12px rgba(0,0,0,0.4);" />
+      </div>
+      <p style="margin:4px 0 16px; font-size:0.85rem; color:var(--text-muted);">
         Levantamiento de activos, sellado GPS y control en tiempo real.
       </p>
 
@@ -451,6 +508,13 @@
       </div>
 
       <button class="btn-primary" style="width:100%;" onclick="iniciarSesion()">Ingresar a Campo</button>
+
+      <div style="margin-top:12px;">
+        <button type="button" id="btnInstallLogin" class="btn-green" style="width:100%;" onclick="dispararInstalacionApp()">
+          📲 Instalar App en Android / PC / iPhone / iPad
+        </button>
+      </div>
+
       <p id="loginError" style="color:var(--red); font-size:0.82rem; font-weight:700; margin:10px 0 0;"></p>
       <p style="margin:16px 0 0; font-size:0.74rem; color:var(--text-muted); text-align:center;">
         Herramienta creada por Alejandro Basurto 2026 2027
@@ -461,12 +525,14 @@
   <div id="appShell" class="hidden">
     <header>
       <div class="header-title">
+        <img src="icon.svg" alt="Icono" style="width:28px; height:28px; border-radius:7px;" />
         <span>FT ICSSA v2</span>
         <span id="userBadge" class="pill">Alejandro</span>
         <span id="roleBadge" class="pill sup hidden">SUPERVISOR</span>
       </div>
       <div class="header-actions">
         <span id="netBadge" class="pill online">● En línea</span>
+        <button id="btnInstallHeader" class="btn-green btn-sm" onclick="dispararInstalacionApp()" title="Instalar aplicación con su icono">📲 Instalar App</button>
         <button id="btnSyncSupTop" class="btn-primary btn-sm hidden" onclick="sincronizarDesdeSupabase(true)" title="Actualizar datos de compañeros">🔄 Sincronizar</button>
         <button class="btn-secondary btn-sm" onclick="abrirConfigModal()" title="Base Excel y Nube">⚙️ Base / Nube</button>
         <button class="btn-secondary btn-sm" onclick="toggleTheme()" title="Cambiar tema">🌓</button>
@@ -475,6 +541,23 @@
     </header>
 
     <main class="container">
+
+      <!-- BANNER DE AUTO-INSTALACIÓN PWA -->
+      <section id="installBannerCard" class="install-banner">
+        <div class="install-banner-info">
+          <img src="icon.svg" alt="FT ICSSA v2" class="install-icon-preview" />
+          <div>
+            <div style="font-weight:800; font-size:0.9rem;">Instala FT ICSSA v2 con su icono oficial</div>
+            <div id="installDeviceHint" style="font-size:0.76rem; color:var(--text-muted);">
+              Acceso directo en pantalla de inicio para Android, Windows/Mac PC, iPhone y iPad (funciona sin señal).
+            </div>
+          </div>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button type="button" id="btnInstallBanner" class="btn-green btn-sm" onclick="dispararInstalacionApp()">📲 Instalar ahora</button>
+          <button type="button" class="btn-secondary btn-sm" onclick="ocultarBannerInstalacion()">✕</button>
+        </div>
+      </section>
 
       <section class="card" style="padding:10px 14px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
@@ -751,6 +834,57 @@
     </footer>
   </div>
 
+  <!-- MODAL DE INSTALACIÓN MULTIPLATAFORMA (ANDROID / PC / IPHONE / IPAD) -->
+  <div id="installGuideModal" class="modal-backdrop hidden" onclick="cerrarModal('installGuideModal')">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="step-header">
+        <span class="step-title">📲 Instalar FT ICSSA v2 con su Icono</span>
+        <button class="btn-secondary btn-sm" onclick="cerrarModal('installGuideModal')">Cerrar</button>
+      </div>
+
+      <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px; padding:10px; background:var(--bg); border-radius:12px; border:1px solid var(--border);">
+        <img src="icon.svg" alt="FT ICSSA v2" style="width:52px; height:52px; border-radius:12px;" />
+        <div>
+          <div style="font-weight:800; font-size:0.95rem;">FT ICSSA v2</div>
+          <div style="font-size:0.78rem; color:var(--text-muted);">App instalable con icono propio y modo sin internet</div>
+        </div>
+      </div>
+
+      <div id="promptDirectoBox" class="hidden" style="margin-bottom:12px;">
+        <button type="button" class="btn-green" style="width:100%; padding:12px;" onclick="ejecutarPromptNativo()">
+          ⚡ Instalar Automáticamente Ahora
+        </button>
+      </div>
+
+      <div class="install-steps-box">
+        <h4>📱 iPhone y iPad (Safari)</h4>
+        <ol>
+          <li>Abre esta liga en <strong>Safari</strong>.</li>
+          <li>Toca el botón <strong>Compartir</strong> (cuadro con flecha hacia arriba <kbd>⬆️□</kbd>).</li>
+          <li>Desliza hacia abajo y elige <strong>"Agregar a pantalla de inicio"</strong>.</li>
+          <li>Confirma en <strong>Agregar</strong> y aparecerá el icono oficial de <strong>FT ICSSA v2</strong>.</li>
+        </ol>
+      </div>
+
+      <div class="install-steps-box">
+        <h4>🤖 Android (Chrome / Edge / Huawei)</h4>
+        <ol>
+          <li>Toca el menú de <strong>3 puntos (⋮)</strong> arriba a la derecha.</li>
+          <li>Selecciona <strong>"Instalar aplicación"</strong> o <strong>"Agregar a pantalla principal"</strong>.</li>
+          <li>Confirma en <strong>Instalar</strong>.</li>
+        </ol>
+      </div>
+
+      <div class="install-steps-box">
+        <h4>💻 PC Windows / Mac (Chrome / Edge / Opera)</h4>
+        <ol>
+          <li>En la barra de direcciones arriba a la derecha, haz clic en el icono de <strong>Instalar app (🖥️⬇️)</strong>.</li>
+          <li>O abre menú del navegador → <strong>Guardar y compartir → Instalar FT ICSSA v2</strong>.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
   <div id="scannerModal" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="step-header">
@@ -819,6 +953,106 @@
     const DB_NAME = "FT_ICSSA_V2_DB";
     const DB_VERSION = 1;
     let idb = null;
+    let deferredInstallPrompt = null;
+
+    // Generar PNG data-url en tiempo real para Apple Touch Icon (iPhone / iPad requieren PNG para su icono)
+    function generarAppleIconPNG() {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 180;
+        canvas.height = 180;
+        const ctx = canvas.getContext("2d");
+        const grad = ctx.createLinearGradient(0, 0, 180, 180);
+        grad.addColorStop(0, "#0f172a");
+        grad.addColorStop(1, "#1d4ed8");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 180, 180);
+
+        ctx.beginPath();
+        ctx.arc(90, 64, 24, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(16, 185, 129, 0.25)";
+        ctx.fill();
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = "#10b981";
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(90, 64, 8, 0, Math.PI * 2);
+        ctx.fillStyle = "#10b981";
+        ctx.fill();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "900 32px Arial, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("ICSSA", 90, 122);
+
+        ctx.fillStyle = "#93c5fd";
+        ctx.font = "bold 16px Arial, sans-serif";
+        ctx.fillText("FT v2", 90, 148);
+
+        const link = document.getElementById("appleTouchIcon");
+        if (link) link.href = canvas.toDataURL("image/png");
+      } catch (e) {}
+    }
+
+    // Registrar Service Worker para PWA instalable y offline
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
+    // Capturar evento nativo de auto-instalación (Android Chrome/Edge/Opera y PC Windows/Mac)
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btnLogin = document.getElementById("btnInstallLogin");
+      const btnHeader = document.getElementById("btnInstallHeader");
+      const btnBanner = document.getElementById("btnInstallBanner");
+      const promptDirecto = document.getElementById("promptDirectoBox");
+      if (btnLogin) btnLogin.textContent = "⚡ Auto-Instalar App (1 clic)";
+      if (btnHeader) btnHeader.textContent = "⚡ Instalar";
+      if (btnBanner) btnBanner.textContent = "⚡ Auto-Instalar ahora";
+      if (promptDirecto) promptDirecto.classList.remove("hidden");
+    });
+
+    window.addEventListener("appinstalled", () => {
+      deferredInstallPrompt = null;
+      const banner = document.getElementById("installBannerCard");
+      const btnHeader = document.getElementById("btnInstallHeader");
+      const btnLogin = document.getElementById("btnInstallLogin");
+      if (banner) banner.classList.add("hidden");
+      if (btnHeader) btnHeader.classList.add("hidden");
+      if (btnLogin) btnLogin.classList.add("hidden");
+      mostrarToast("✅ FT ICSSA v2 instalada con su icono en tu dispositivo");
+    });
+
+    function esAppYaInstalada() {
+      return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    }
+
+    async function ejecutarPromptNativo() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      if (outcome === "accepted") {
+        deferredInstallPrompt = null;
+        cerrarModal("installGuideModal");
+      }
+    }
+
+    async function dispararInstalacionApp() {
+      if (deferredInstallPrompt) {
+        await ejecutarPromptNativo();
+        return;
+      }
+      document.getElementById("installGuideModal").classList.remove("hidden");
+    }
+
+    function ocultarBannerInstalacion() {
+      document.getElementById("installBannerCard").classList.add("hidden");
+      sessionStorage.setItem("ft_icssa_hide_install", "1");
+    }
 
     const OPERADORES_LISTA = [
       "Agustín",
@@ -976,6 +1210,13 @@
       document.getElementById("loginScreen").classList.add("hidden");
       document.getElementById("appShell").classList.remove("hidden");
       document.getElementById("userBadge").textContent = state.usuario;
+
+      if (esAppYaInstalada() || sessionStorage.getItem("ft_icssa_hide_install") === "1") {
+        document.getElementById("installBannerCard").classList.add("hidden");
+      }
+      if (esAppYaInstalada()) {
+        document.getElementById("btnInstallHeader").classList.add("hidden");
+      }
 
       await abrirIDB();
       const savedBase = await idbGet("baseActivos");
@@ -2218,8 +2459,14 @@
     }
 
     (function init() {
+      generarAppleIconPNG();
       const savedTheme = localStorage.getItem("ft_icssa_theme");
       if (savedTheme) document.documentElement.setAttribute("data-theme", savedTheme);
+
+      if (esAppYaInstalada()) {
+        const btnLogin = document.getElementById("btnInstallLogin");
+        if (btnLogin) btnLogin.classList.add("hidden");
+      }
 
       const savedSession = localStorage.getItem("ft_icssa_session");
       if (savedSession) {

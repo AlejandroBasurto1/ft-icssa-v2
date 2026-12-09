@@ -1,9 +1,19 @@
 {
-  "name": "FT ICSSA v2 - Control de Activos",
+  "name": "FT ICSSA v2 · Control de Activos",
   "short_name": "FT ICSSA v2",
+  "description": "Levantamiento de activos, sellado GPS y control en tiempo real - ICSSA",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#0b1120",
   "theme_color": "#0f172a",
-  "icons": []
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "192x192 512x512 any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }
