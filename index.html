@@ -767,7 +767,11 @@
       <section class="card" id="paso4Card">
         <div class="step-header">
           <span class="step-title">Paso 4 · Fotos Selladas (10 Vistas · Mínimo 4)</span>
-          <span id="photoCounterBadge" class="pill">0 / 4 mín.</span>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <button type="button" id="btnCarpetaAuto" class="btn-secondary btn-sm" onclick="configurarCarpetaRespaldoAuto()">📂 Carpeta Auto: OFF</button>
+            <button type="button" id="btnGaleriaAuto" class="btn-secondary btn-sm" onclick="toggleCopiaGaleriaAuto()">🖼️ Copia Galería: ON</button>
+            <span id="photoCounterBadge" class="pill">0 / 4 mín.</span>
+          </div>
         </div>
 
         <p style="margin:0 0 8px; font-size:0.78rem; color:var(--text-muted);">
@@ -1237,6 +1241,7 @@
       if (savedAmarillos) state.borradoresAmarillos = savedAmarillos;
       if (savedSna) state.snaConsecutivo = savedSna;
 
+      actualizarBotonesRespaldoAuto();
       inicializarSlotsFotos();
       inicializarMapa();
       obtenerGPSActual();
@@ -1835,6 +1840,95 @@
       actualizarContadores();
     }
 
+    let backupDirHandle = null;
+    let copiaGaleriaAuto = localStorage.getItem("ft_icssa_copia_galeria") !== "false";
+
+    function actualizarBotonesRespaldoAuto() {
+      const btnDir = document.getElementById("btnCarpetaAuto");
+      const btnGal = document.getElementById("btnGaleriaAuto");
+      if (btnDir) {
+        if (backupDirHandle) {
+          btnDir.textContent = `📂 Carpeta: ${backupDirHandle.name}`;
+          btnDir.style.borderColor = "var(--green)";
+          btnDir.style.color = "var(--green)";
+        } else {
+          btnDir.textContent = "📂 Carpeta Auto: OFF";
+          btnDir.style.borderColor = "var(--border)";
+          btnDir.style.color = "var(--text)";
+        }
+      }
+      if (btnGal) {
+        btnGal.textContent = copiaGaleriaAuto ? "🖼️ Copia Galería: ON" : "🖼️ Copia Galería: OFF";
+        btnGal.style.borderColor = copiaGaleriaAuto ? "var(--green)" : "var(--border)";
+        btnGal.style.color = copiaGaleriaAuto ? "var(--green)" : "var(--text)";
+      }
+    }
+
+    function toggleCopiaGaleriaAuto() {
+      copiaGaleriaAuto = !copiaGaleriaAuto;
+      localStorage.setItem("ft_icssa_copia_galeria", String(copiaGaleriaAuto));
+      actualizarBotonesRespaldoAuto();
+      mostrarToast(copiaGaleriaAuto
+        ? "🖼️ Copia automática en dispositivo activada"
+        : "Copia automática en dispositivo desactivada");
+    }
+
+    async function configurarCarpetaRespaldoAuto() {
+      if (!("showDirectoryPicker" in window)) {
+        mostrarToast("ℹ️ Tu navegador (iOS/Safari) no permite carpetas directas; usa Copia Galería: ON + ZIP Fotos");
+        return;
+      }
+      try {
+        backupDirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+        actualizarBotonesRespaldoAuto();
+        mostrarToast(`📂 Carpeta raíz vinculada: ${backupDirHandle.name}`);
+      } catch (err) {
+        if (err && err.name !== "AbortError") {
+          mostrarToast("⚠️ No se pudo vincular la carpeta: " + err.message);
+        }
+      }
+    }
+
+    function dataUrlToBlob(dataUrl) {
+      const parts = dataUrl.split(",");
+      const mime = parts[0].match(/:(.*?);/)[1];
+      const bin = atob(parts[1]);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return new Blob([arr], { type: mime });
+    }
+
+    async function respaldarFotoAutomaticamente(jpegDataUrl, fileName) {
+      const blob = dataUrlToBlob(jpegDataUrl);
+      const fechaCarpeta = new Date().toISOString().slice(0, 10);
+      const subareaRaw = document.getElementById("subareaInput").value.trim() || "General";
+      const subareaSegura = subareaRaw.replace(/[\\/:*?"<>|]/g, "_");
+
+      if (backupDirHandle) {
+        try {
+          const dirFecha = await backupDirHandle.getDirectoryHandle(fechaCarpeta, { create: true });
+          const dirSub = await dirFecha.getDirectoryHandle(subareaSegura, { create: true });
+          const fileHandle = await dirSub.getFileHandle(fileName, { create: true });
+          const writable = await fileHandle.createWritable();
+          await writable.write(blob);
+          await writable.close();
+        } catch (e) {
+          console.warn("Error escribiendo en carpeta automática:", e);
+        }
+      }
+
+      if (copiaGaleriaAuto) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }
+    }
+
     function inicializarSlotsFotos() {
       state.fotosActuales = SLOTS_BASE.map((s) => ({
         code: s.code,
@@ -2002,7 +2096,8 @@
 
           renderizarSlotsFotos();
           await guardarBorradorPreventivo();
-          mostrarToast(`📸 ${fileName} sellada y guardada en borrador`);
+          await respaldarFotoAutomaticamente(jpegDataUrl, fileName);
+          mostrarToast(`📸 ${fileName} sellada y respaldada`);
         };
         img.src = e.target.result;
       };
