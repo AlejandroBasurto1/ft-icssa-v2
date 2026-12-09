@@ -1,666 +1,768 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0f172a" />
-  <title>FT ICSSA v2 — Control y Localización de Activos</title>
+  <title>FT ICSSA v2 · Control y Levantamiento de Activos</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="apple-touch-icon" href="icon-180.png" />
-
-  <!-- Leaflet Map -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
-  <!-- HTML5 QR/Barcode Scanner -->
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-
-  <!-- SheetJS (Excel .xlsx) -->
+  <!-- Leaflet para mapa interactivo en vivo -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <!-- SheetJS para importar/exportar Excel (.xlsx) -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-
-  <!-- piexifjs para metadatos EXIF en JPEG -->
-  <script src="https://cdn.jsdelivr.net/npm/piexifjs@1.0.6/piexif.min.js"></script>
-
-  <!-- JSZip para respaldo masivo en carpeta por fecha -->
+  <!-- JSZip para respaldo masivo en ZIP con subcarpetas -->
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-
-  <!-- Supabase JS -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- piexifjs para metadatos EXIF reales en JPG -->
+  <script src="https://cdn.jsdelivr.net/npm/piexifjs@1.0.6/piexif.min.js"></script>
+  <!-- html5-qrcode para escaneo de códigos de barras y QR -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
   <style>
     :root {
-      --bg: #f1f5f9;
-      --surface: #ffffff;
-      --surface-alt: #f8fafc;
-      --text: #0f172a;
-      --text-muted: #64748b;
-      --border: #cbd5e1;
-      --primary: #1d4ed8;
-      --primary-hover: #1e40af;
-      --success: #15803d;
-      --warning: #b45309;
-      --danger: #b91c1c;
-      --shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
-    }
-
-    body.dark {
       --bg: #0b1120;
-      --surface: #1e293b;
-      --surface-alt: #0f172a;
+      --surface: #131c31;
+      --surface-2: #1b2742;
+      --border: #2a3a5c;
       --text: #f1f5f9;
       --text-muted: #94a3b8;
-      --border: #334155;
       --primary: #3b82f6;
       --primary-hover: #2563eb;
-      --success: #22c55e;
-      --warning: #f59e0b;
-      --danger: #ef4444;
-      --shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+      --green: #10b981;
+      --green-bg: rgba(16, 185, 129, 0.14);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.16);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.14);
+      --radius: 14px;
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     }
+    html[data-theme="light"] {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #e2e8f0;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --green: #059669;
+      --green-bg: rgba(5, 150, 105, 0.12);
+      --amber: #d97706;
+      --amber-bg: rgba(217, 119, 6, 0.14);
+      --red: #dc2626;
+      --red-bg: rgba(220, 38, 38, 0.12);
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+      padding-bottom: 84px;
+    }
+    .hidden { display: none !important; }
 
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); transition: background 0.2s, color 0.2s; }
-
-    /* Login Screen */
-    #login-screen {
+    /* Login Overlay */
+    .login-screen {
       min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 20px;
+      background: radial-gradient(circle at top, #1e293b 0%, var(--bg) 70%);
     }
     .login-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 24px;
       width: 100%;
       max-width: 400px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px;
       box-shadow: var(--shadow);
-      text-align: center;
     }
-    .login-card img {
-      width: 84px;
-      height: 84px;
-      object-fit: contain;
-      border-radius: 12px;
-      margin-bottom: 10px;
+    .brand-badge {
+      display: inline-block;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      letter-spacing: 0.5px;
     }
-    .login-card h1 { font-size: 1.35rem; margin: 4px 0; }
-    .login-card p { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 18px; }
 
     /* Header */
     header {
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding: 10px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
       position: sticky;
       top: 0;
       z-index: 900;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .brand img { width: 38px; height: 38px; border-radius: 8px; object-fit: cover; }
-    .brand-title { font-weight: 700; font-size: 1rem; line-height: 1.1; }
-    .brand-sub { font-size: 0.75rem; color: var(--text-muted); }
-
-    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-
-    /* Buttons & Inputs */
-    button, .btn {
-      cursor: pointer;
+    .header-title { font-weight: 800; font-size: 1rem; display: flex; align-items: center; gap: 8px; }
+    .header-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .pill {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--surface-2);
       border: 1px solid var(--border);
-      background: var(--surface-alt);
+    }
+    .pill.online { border-color: var(--green); color: var(--green); }
+    .pill.offline { border-color: var(--amber); color: var(--amber); }
+
+    /* Container & Cards */
+    .container { max-width: 820px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 14px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+    .step-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+    .step-title {
+      font-size: 0.92rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--primary);
+    }
+
+    /* Form Controls */
+    label { display: block; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); margin-bottom: 4px; }
+    input[type="text"], input[type="password"], select, textarea {
+      width: 100%;
+      background: var(--bg);
       color: var(--text);
-      padding: 8px 12px;
-      border-radius: 8px;
-      font-size: 0.85rem;
-      font-weight: 600;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+    input:disabled, select:disabled, textarea:disabled { opacity: 0.65; cursor: not-allowed; }
+    .row { display: flex; gap: 8px; align-items: stretch; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    /* Buttons */
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
+      transition: 0.15s ease;
     }
-    button:hover { opacity: 0.92; }
-    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
-    .btn-success { background: var(--success); color: #fff; border-color: var(--success); }
-    .btn-warning { background: var(--warning); color: #fff; border-color: var(--warning); }
-    .btn-danger { background: var(--danger); color: #fff; border-color: var(--danger); }
-    .btn-sm { padding: 5px 9px; font-size: 0.78rem; }
+    button:active { transform: scale(0.98); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-amber { background: var(--amber); color: #0f172a; }
+    .btn-red { background: var(--red); color: #fff; }
+    .btn-sm { padding: 6px 10px; font-size: 0.8rem; border-radius: 8px; }
 
-    input, select, textarea {
-      width: 100%;
-      padding: 9px 11px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: var(--surface);
+    /* Chip buttons for quick inmueble type */
+    .chip-group { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .chip {
+      background: var(--surface-2);
       color: var(--text);
-      font-size: 0.9rem;
-    }
-    input:focus, select:focus, textarea:focus {
-      outline: 2px solid var(--primary);
-      border-color: var(--primary);
-    }
-    input[readonly], select:disabled {
-      background: var(--surface-alt);
-      opacity: 0.85;
-    }
-
-    /* Main Layout */
-    .container {
-      max-width: 1200px;
-      margin: 0 auto;
-      padding: 14px;
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 14px;
-    }
-    @media (min-width: 960px) {
-      .container.two-col {
-        grid-template-columns: 380px 1fr;
-        align-items: start;
-      }
-    }
-
-    .card {
-      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-      box-shadow: var(--shadow);
-    }
-    .card-title {
-      font-size: 0.98rem;
-      font-weight: 700;
-      margin: 0 0 12px 0;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 8px;
-    }
-
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
-    @media (max-width: 640px) {
-      .grid-2, .grid-3 { grid-template-columns: 1fr; }
-    }
-
-    .field { margin-bottom: 10px; }
-    .field label {
-      display: block;
+      padding: 6px 10px;
+      border-radius: 999px;
       font-size: 0.78rem;
       font-weight: 700;
-      margin-bottom: 4px;
-      color: var(--text-muted);
-      text-transform: uppercase;
     }
+    .chip:hover { border-color: var(--primary); }
 
-    /* Asset List */
-    .asset-list {
-      max-height: 460px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
+    /* Search Results Box */
+    .search-results {
       margin-top: 10px;
-    }
-    .asset-item {
+      max-height: 270px;
+      overflow-y: auto;
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 9px 11px;
-      background: var(--surface-alt);
+      border-radius: 10px;
+      background: var(--bg);
+    }
+    .result-item {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
       cursor: pointer;
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
+      flex-direction: column;
+      gap: 3px;
     }
-    .asset-item.active { border-color: var(--primary); background: rgba(59, 130, 246, 0.12); }
-    .badge {
-      padding: 3px 7px;
-      border-radius: 999px;
-      font-size: 0.7rem;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-    .badge-pendiente { background: #fef3c7; color: #92400e; }
-    .badge-verificado { background: #dcfce7; color: #166534; }
-    .badge-no-localizado { background: #fee2e2; color: #991b1b; }
+    .result-item:last-child { border-bottom: none; }
+    .result-item:hover { background: var(--surface-2); }
+    .result-codes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.82rem; font-weight: 800; }
+    .tag-code { background: rgba(59, 130, 246, 0.18); color: #60a5fa; padding: 2px 7px; border-radius: 6px; }
+    .tag-97 { background: rgba(245, 158, 11, 0.18); color: #fbbf24; padding: 2px 7px; border-radius: 6px; }
+    .tag-taken { background: var(--green-bg); color: var(--green); padding: 2px 7px; border-radius: 6px; }
 
-    /* Photo Slots (10 posiciones en orden exacto) */
+    /* Traffic Light / Semáforo Banner */
+    .semaforo-box {
+      margin-top: 10px;
+      border-radius: 12px;
+      padding: 12px;
+      border: 1.5px solid var(--border);
+    }
+    .semaforo-verde {
+      background: var(--green-bg);
+      border-color: var(--green);
+      color: var(--green);
+    }
+    .semaforo-amarillo {
+      background: var(--amber-bg);
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+    .semaforo-title { font-weight: 800; font-size: 0.92rem; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .thumbs-strip { display: flex; gap: 8px; overflow-x: auto; margin-top: 8px; padding-bottom: 4px; }
+    .thumbs-strip img {
+      width: 68px;
+      height: 68px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    /* Big Status Buttons (Habitada / Deshabitada) */
+    .estado-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .estado-btn {
+      padding: 14px 10px;
+      font-size: 0.95rem;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-weight: 800;
+    }
+    .estado-btn.active-habitada {
+      background: var(--green-bg);
+      border-color: var(--green);
+      color: var(--green);
+    }
+    .estado-btn.active-deshabitada {
+      background: var(--red-bg);
+      border-color: var(--red);
+      color: var(--red);
+    }
+
+    /* Placa Toggle */
+    .placa-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .placa-opt {
+      flex: 1;
+      padding: 9px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-weight: 700;
+    }
+    .placa-opt.selected { border-color: var(--primary); background: rgba(59, 130, 246, 0.16); color: #60a5fa; }
+
+    /* Photo Slots */
     .photo-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
       gap: 10px;
       margin-top: 8px;
     }
     .photo-slot {
+      background: var(--bg);
       border: 1.5px dashed var(--border);
-      border-radius: 10px;
+      border-radius: 12px;
       padding: 8px;
-      text-align: center;
-      background: var(--surface-alt);
-      position: relative;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      min-height: 175px;
-    }
-    .photo-slot.required { border-color: var(--primary); }
-    .photo-slot.filled { border-style: solid; border-color: var(--success); }
-    .photo-slot-header {
-      font-size: 0.74rem;
-      font-weight: 700;
-      margin-bottom: 4px;
-      display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
+      min-height: 155px;
+      position: relative;
+      text-align: center;
     }
-    .photo-preview {
+    .photo-slot.filled { border-style: solid; border-color: var(--green); }
+    .photo-slot img {
       width: 100%;
-      height: 105px;
+      height: 92px;
       object-fit: cover;
-      border-radius: 6px;
-      background: #0f172a;
-      margin: 4px 0;
+      border-radius: 8px;
+      margin-bottom: 6px;
     }
-    .photo-actions {
-      display: flex;
-      gap: 4px;
-      justify-content: center;
-      margin-top: 4px;
-    }
+    .slot-label { font-size: 0.74rem; font-weight: 800; color: var(--text-muted); margin-bottom: 4px; }
+    .slot-name { font-size: 0.68rem; color: var(--green); word-break: break-all; font-weight: 700; }
 
     /* Map */
-    #map {
-      width: 100%;
+    #mapContainer {
       height: 290px;
-      border-radius: 10px;
+      width: 100%;
+      border-radius: 12px;
       border: 1px solid var(--border);
       z-index: 1;
     }
-    .map-wrapper { position: relative; }
-    .btn-locate {
-      position: absolute;
-      top: 10px;
-      right: 10px;
-      z-index: 500;
-      background: #ffffff;
-      color: #0f172a;
-      border: 1px solid #94a3b8;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
-    }
 
     /* Scanner Modal */
-    #scanner-modal {
-      display: none;
+    .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0,0,0,0.75);
-      z-index: 1200;
+      background: rgba(0, 0, 0, 0.78);
+      z-index: 2000;
+      display: flex;
       align-items: center;
       justify-content: center;
       padding: 16px;
     }
-    .modal-box {
+    .modal-card {
       background: var(--surface);
-      padding: 16px;
-      border-radius: 12px;
-      width: 100%;
-      max-width: 440px;
-    }
-
-    /* Status bar */
-    .status-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      font-size: 0.78rem;
-      color: var(--text-muted);
-      background: var(--surface-alt);
-      padding: 8px 12px;
-      border-radius: 8px;
       border: 1px solid var(--border);
-      margin-bottom: 10px;
+      border-radius: 16px;
+      padding: 16px;
+      width: 100%;
+      max-width: 460px;
+      max-height: 90vh;
+      overflow-y: auto;
     }
 
+    /* Footer Credit */
     footer {
       text-align: center;
-      padding: 18px 12px;
-      font-size: 0.82rem;
-      font-weight: 700;
+      font-size: 0.78rem;
       color: var(--text-muted);
-      border-top: 1px solid var(--border);
-      margin-top: 20px;
-      background: var(--surface);
+      padding: 18px 12px;
+      font-weight: 700;
     }
-
-    .hidden { display: none !important; }
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      border: 1px solid var(--primary);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      z-index: 3000;
+      box-shadow: var(--shadow);
+    }
   </style>
 </head>
 <body>
 
-  <!-- PANTALLA DE LOGIN -->
-  <div id="login-screen">
+  <!-- PANTALLA DE ACCESO -->
+  <section id="loginScreen" class="login-screen">
     <div class="login-card">
-      <img src="logo-icssa.jpeg" alt="Logo ICSSA" onerror="this.style.display='none'" />
-      <h1>FT ICSSA v2</h1>
-      <p>Levantamiento y Localización de Activos en Campo</p>
+      <span class="brand-badge">ICSSA · CAMPO</span>
+      <h2 style="margin:10px 0 4px;">FT ICSSA v2</h2>
+      <p style="margin:0 0 16px; font-size:0.85rem; color:var(--text-muted);">
+        Levantamiento de activos, sellado GPS y control en tiempo real.
+      </p>
 
-      <div class="field" style="text-align:left;">
-        <label for="login-user">Usuario / Clave de Acceso</label>
-        <input type="text" id="login-user" placeholder="Ej. 1 al 10 o Clave Supervisor" autocomplete="off" />
+      <div style="margin-bottom:12px;">
+        <label for="loginUser">Usuario (Operador 1–10 o Supervisor)</label>
+        <select id="loginUser">
+          <option value="Operador 1">Operador 1</option>
+          <option value="Operador 2">Operador 2</option>
+          <option value="Operador 3">Operador 3</option>
+          <option value="Operador 4">Operador 4</option>
+          <option value="Operador 5">Operador 5</option>
+          <option value="Operador 6">Operador 6</option>
+          <option value="Operador 7">Operador 7</option>
+          <option value="Operador 8">Operador 8</option>
+          <option value="Operador 9">Operador 9</option>
+          <option value="Operador 10">Operador 10</option>
+          <option value="Supervisor">Supervisor</option>
+        </select>
       </div>
-      <div class="field" style="text-align:left;">
-        <label for="login-pass">Contraseña</label>
-        <input type="password" id="login-pass" placeholder="•••••" />
-      </div>
-      <button class="btn-primary" style="width:100%; margin-top:6px;" onclick="iniciarSesion()">Ingresar al Sistema</button>
-      <div id="login-error" style="color:var(--danger); font-size:0.82rem; margin-top:10px; font-weight:600;"></div>
 
-      <div style="margin-top:18px; font-size:0.74rem; color:var(--text-muted);">
+      <div style="margin-bottom:16px;">
+        <label for="loginPass">Contraseña</label>
+        <input type="password" id="loginPass" placeholder="Ingresa contraseña" />
+      </div>
+
+      <button class="btn-primary" style="width:100%;" onclick="iniciarSesion()">Ingresar a Campo</button>
+      <p id="loginError" style="color:var(--red); font-size:0.82rem; font-weight:700; margin:10px 0 0;"></p>
+      <p style="margin:16px 0 0; font-size:0.74rem; color:var(--text-muted); text-align:center;">
         Herramienta creada por Alejandro Basurto 2026 2027
-      </div>
+      </p>
     </div>
-  </div>
+  </section>
 
   <!-- APLICACIÓN PRINCIPAL -->
-  <div id="app-screen" class="hidden">
+  <div id="appShell" class="hidden">
     <header>
-      <div class="brand">
-        <img src="logo-icssa.jpeg" alt="ICSSA" onerror="this.style.display='none'" />
-        <div>
-          <div class="brand-title">FT ICSSA v2 <span id="role-badge" class="badge badge-verificado"></span></div>
-          <div class="brand-sub" id="user-label">Operador activo</div>
-        </div>
+      <div class="header-title">
+        <span>FT ICSSA v2</span>
+        <span id="userBadge" class="pill">Operador 1</span>
       </div>
-
       <div class="header-actions">
-        <button class="btn-sm" onclick="toggleTheme()" title="Cambiar tema claro/oscuro">🌓 Tema</button>
-        <button class="btn-sm btn-success" onclick="sincronizarSupabase()">☁️ Sincronizar</button>
-        <button class="btn-sm" onclick="descargarRespaldoFechaZip()">📦 Respaldo Hoy (ZIP)</button>
-        <button class="btn-sm btn-danger" onclick="cerrarSesion()">Salir</button>
+        <span id="netBadge" class="pill online">● En línea</span>
+        <button class="btn-secondary btn-sm" onclick="abrirConfigModal()" title="Base Excel y Nube">⚙️ Base / Nube</button>
+        <button class="btn-secondary btn-sm" onclick="toggleTheme()" title="Cambiar tema">🌓</button>
+        <button class="btn-secondary btn-sm" onclick="cerrarSesion()" title="Salir">Salir</button>
       </div>
     </header>
 
-    <div class="container two-col">
-      <!-- PANEL IZQUIERDO: BÚSQUEDA, EXCEL, ESCÁNER Y LISTADO -->
-      <aside class="card">
-        <div class="card-title">
-          <span>📋 Padrón de Activos (<span id="total-count">0</span>)</span>
-          <button class="btn-sm btn-primary" onclick="nuevoActivoSNA()">+ Nuevo SNA</button>
-        </div>
+    <main class="container">
 
-        <div class="field">
-          <div style="display:flex; gap:6px;">
-            <input type="text" id="search-input" placeholder="Buscar por Activo, Descripción o Serie..." oninput="filtrarActivos()" />
-            <button class="btn-primary" onclick="abrirEscaner()" title="Escanear Código de Barras / QR">📷</button>
+      <!-- BARRA RÁPIDA DE CONTADORES Y BORRADORES AMARILLOS -->
+      <section class="card" style="padding:10px 14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div style="font-size:0.82rem; font-weight:700;">
+            Base: <span id="statBase">0</span> ·
+            <span style="color:var(--green);">Tomados: <span id="statVerdes">0</span></span> ·
+            <span style="color:var(--amber);">Borradores: <span id="statAmarillos">0</span></span>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn-amber btn-sm" onclick="verBorradoresModal()">🟡 Borradores</button>
+            <button class="btn-secondary btn-sm" onclick="exportarExcel()">📊 Excel</button>
+            <button class="btn-primary btn-sm" onclick="descargarZipRespaldo()">📦 ZIP Fotos</button>
           </div>
         </div>
+      </section>
 
-        <div class="grid-2" style="margin-bottom:8px;">
-          <select id="filter-status" onchange="filtrarActivos()">
-            <option value="TODOS">Todos los estatus</option>
-            <option value="PENDIENTE">Pendientes</option>
-            <option value="VERIFICADO">Verificados</option>
-            <option value="NO LOCALIZADO">No localizados</option>
-          </select>
-          <select id="filter-cc" onchange="filtrarActivos()">
-            <option value="TODOS">Todos los C.C.</option>
-          </select>
+      <!-- PASO 1: ESCÁNER, BUSCADOR Y SEMÁFORO DE ESTADO -->
+      <section class="card">
+        <div class="step-header">
+          <span class="step-title">Paso 1 · Identificar Activo</span>
+          <button class="btn-secondary btn-sm" onclick="nuevoActivoLimpio()">+ Nuevo / Limpiar</button>
         </div>
 
-        <!-- Herramientas de Base de Datos (Controladas por Rol) -->
-        <div id="supervisor-tools" class="card" style="background:var(--surface-alt); padding:10px; margin-bottom:10px;">
-          <div style="font-size:0.75rem; font-weight:700; margin-bottom:6px; color:var(--primary);">CONTROL DE BASE DE DATOS Y EXCEL</div>
+        <div class="row">
+          <input type="text" id="searchInput" placeholder="Escanea o escribe: 01-11000123, 9700123, casa, comedor..." oninput="filtrarBuscador()" />
+          <button class="btn-primary" onclick="abrirEscaner()">📷 Escanear</button>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <button class="btn-secondary btn-sm" style="flex:1;" onclick="buscarDirecto()">🔍 Buscar en Base</button>
+          <button class="btn-secondary btn-sm" onclick="generarCodigoSNA()">Asignar SNA (Sin número)</button>
+        </div>
+
+        <!-- Recuadro de coincidencias múltiples -->
+        <div id="searchResultsBox" class="search-results hidden"></div>
+
+        <!-- Ficha del activo seleccionado -->
+        <div id="fichaActivoBox" style="margin-top:12px; padding:10px; border-radius:10px; background:var(--bg); border:1px solid var(--border);">
           <div class="grid-2">
-            <label class="btn btn-sm" style="margin:0;">
-              📥 Importar Excel/CSV
-              <input type="file" id="excel-upload" accept=".xlsx,.xls,.csv" class="hidden" onchange="importarExcel(event)" />
-            </label>
-            <button class="btn-sm btn-success" onclick="exportarExcel()">📤 Exportar Excel</button>
+            <div>
+              <label for="activoInput">Número de Activo</label>
+              <input type="text" id="activoInput" placeholder="Ej. 01-11000123 o SNA-0001" oninput="alEditarCampoPreventivo()" />
+            </div>
+            <div>
+              <label for="equivalenciaInput">Inventario / Equivalencia 97</label>
+              <input type="text" id="equivalenciaInput" placeholder="Ej. 9700123" oninput="alEditarCampoPreventivo()" />
+            </div>
           </div>
-          <div id="supervisor-only-actions" class="hidden" style="margin-top:6px; display:flex; gap:6px;">
-            <button class="btn-sm btn-warning" style="flex:1;" onclick="configurarSupabaseModal()">⚙️ Config. Supabase</button>
-            <button class="btn-sm btn-danger" onclick="limpiarBovedaLocal()">🗑️ Limpiar</button>
-          </div>
-        </div>
-
-        <div class="status-strip">
-          <span>✅ Verificados: <strong id="stat-verif">0</strong></span>
-          <span>⏳ Pendientes: <strong id="stat-pend">0</strong></span>
-          <span>📁 Carpeta local: <strong id="folder-date-label"></strong></span>
-        </div>
-
-        <div id="asset-list" class="asset-list"></div>
-      </aside>
-
-      <!-- PANEL DERECHO: FICHA TÉCNICA, JERARQUÍA, MAPA Y 10 FOTOS -->
-      <main class="card">
-        <div class="card-title">
-          <span>🛠️ Ficha de Levantamiento: <strong id="form-header-id" style="color:var(--primary);">Nuevo Registro</strong></span>
-          <div style="display:flex; gap:6px;">
-            <button class="btn-sm" onclick="siguientePendiente()">⏭️ Siguiente Pendiente</button>
+          <div style="margin-top:8px;">
+            <label for="descripcionInput">Descripción del Bien / Inmueble</label>
+            <input type="text" id="descripcionInput" placeholder="Descripción de base o captura manual" oninput="alEditarCampoPreventivo()" />
           </div>
         </div>
 
-        <form id="asset-form" onsubmit="guardarActivo(event)">
-          <!-- Identificación principal -->
-          <div class="grid-3">
-            <div class="field">
-              <label for="f-activo">Número de Activo *</label>
-              <input type="text" id="f-activo" required placeholder="Ej. 01-11001234 o SNA-001" />
-            </div>
-            <div class="field">
-              <label for="f-estatus">Estatus en Campo *</label>
-              <select id="f-estatus" required>
-                <option value="PENDIENTE">PENDIENTE</option>
-                <option value="VERIFICADO">VERIFICADO</option>
-                <option value="NO LOCALIZADO">NO LOCALIZADO</option>
-                <option value="DAÑADO / BAJA">DAÑADO / BAJA</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="f-placa">¿Tiene Placa Física?</label>
-              <select id="f-placa">
-                <option value="SI">SÍ - LEGIBLE</option>
-                <option value="ILEGIBLE">SÍ - ILEGIBLE</option>
-                <option value="SIN PLACA">SIN PLACA (SNA)</option>
-              </select>
-            </div>
+        <!-- SEMÁFORO (VERDE = YA TOMADO EN LÍNEA | AMARILLO = BORRADOR PREVENTIVO) -->
+        <div id="semaforoBanner" class="semaforo-box hidden"></div>
+      </section>
+
+      <!-- PASO 2: CENTRO DE COSTOS / ÁREA, SUBÁREA (CARPETA) Y CONDICIÓN FÍSICA -->
+      <section class="card" id="paso2Card">
+        <div class="step-header">
+          <span class="step-title">Paso 2 · Ubicación y Condición</span>
+          <span id="carpetaPreview" class="pill">📁 Subcarpeta: General</span>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label for="centroCostosInput">Centro de Costos / Colonia / Área</label>
+            <input type="text" id="centroCostosInput" list="coloniasList" placeholder="Auto de base o escribe libremente" oninput="alEditarCampoPreventivo()" />
+            <datalist id="coloniasList">
+              <option value="Colonia La Caridad"></option>
+              <option value="Colonia El Globo"></option>
+              <option value="Mexcobre"></option>
+              <option value="Planta Fundición"></option>
+              <option value="Planta Alambrón"></option>
+            </datalist>
           </div>
 
-          <div class="field">
-            <label for="f-descripcion">Descripción del Activo *</label>
-            <input type="text" id="f-descripcion" required placeholder="Descripción técnica o comercial del bien" />
+          <div>
+            <label for="condicionSelect">Condición Física (Default: Bueno)</label>
+            <select id="condicionSelect" onchange="alEditarCampoPreventivo()">
+              <option value="Bueno" selected>Bueno</option>
+              <option value="Regular">Regular</option>
+              <option value="Malo">Malo</option>
+              <option value="Baja">Baja</option>
+            </select>
           </div>
+        </div>
 
-          <!-- Jerarquía Corregida: Centro de Costo -> Área -> Subárea -->
-          <div class="grid-3">
-            <div class="field">
-              <label for="f-cc">1. Centro de Costo *</label>
-              <input type="text" id="f-cc" list="list-cc" required placeholder="Selecciona o escribe C.C." onchange="actualizarCascadaArea()" />
-              <datalist id="list-cc"></datalist>
-            </div>
-            <div class="field">
-              <label for="f-area">2. Área *</label>
-              <input type="text" id="f-area" list="list-area" required placeholder="Selecciona o escribe Área" onchange="actualizarCascadaSubarea()" />
-              <datalist id="list-area"></datalist>
-            </div>
-            <div class="field">
-              <label for="f-subarea">3. Subárea *</label>
-              <input type="text" id="f-subarea" list="list-subarea" required placeholder="Selecciona o escribe Subárea" />
-              <datalist id="list-subarea"></datalist>
-            </div>
+        <div style="margin-top:10px;">
+          <label>Departamento / Subárea (Crea subcarpeta de fotos)</label>
+          <div class="chip-group">
+            <button type="button" class="chip" onclick="prefijarSubarea('Casa ')">🏠 Casa</button>
+            <button type="button" class="chip" onclick="prefijarSubarea('Traila ')">🚐 Traila</button>
+            <button type="button" class="chip" onclick="prefijarSubarea('Departamento ')">🏢 Depto</button>
+            <button type="button" class="chip" onclick="prefijarSubarea('Tienda ')">🏪 Tienda</button>
+            <button type="button" class="chip" onclick="prefijarSubarea('Taller ')">🔧 Taller</button>
+            <button type="button" class="chip" onclick="prefijarSubarea('Servicio Médico ')">🏥 Serv. Médico</button>
+            <button type="button" class="chip" onclick="prefijarSubarea('Comedor ')">🍽️ Comedor</button>
           </div>
+          <input type="text" id="subareaInput" placeholder="Ej. Casa 45, Traila 01, Comedor empleadas" oninput="actualizarSubcarpeta(); alEditarCampoPreventivo();" />
+        </div>
+      </section>
 
-          <!-- Datos Técnicos -->
-          <div class="grid-3">
-            <div class="field">
-              <label for="f-marca">Marca</label>
-              <input type="text" id="f-marca" placeholder="Marca" />
-            </div>
-            <div class="field">
-              <label for="f-modelo">Modelo</label>
-              <input type="text" id="f-modelo" placeholder="Modelo" />
-            </div>
-            <div class="field">
-              <label for="f-serie">Número de Serie</label>
-              <input type="text" id="f-serie" placeholder="S/N" />
-            </div>
-          </div>
+      <!-- PASO 3: ESTADO (HABITADA / DESHABITADA), DATOS ADICIONALES, PLACA Y OBSERVACIONES -->
+      <section class="card" id="paso3Card">
+        <div class="step-header">
+          <span class="step-title">Paso 3 · Estado, Placa y Observaciones</span>
+          <span class="pill" style="color:var(--green);">Estatus: Localizado</span>
+        </div>
 
-          <div class="grid-2">
-            <div class="field">
-              <label for="f-resguardante">Resguardante / Responsable</label>
-              <input type="text" id="f-resguardante" placeholder="Nombre del responsable" />
-            </div>
-            <div class="field">
-              <label for="f-observaciones">Observaciones de Campo</label>
-              <input type="text" id="f-observaciones" placeholder="Condiciones físicas, acceso, detalles..." />
-            </div>
-          </div>
+        <label>Estado del Inmueble / Bien (Elige uno)</label>
+        <div class="estado-grid">
+          <button type="button" id="btnHabitada" class="estado-btn active-habitada" onclick="seleccionarEstado('Habitada')">
+            🟢 HABITADA / EN USO
+          </button>
+          <button type="button" id="btnDeshabitada" class="estado-btn" onclick="seleccionarEstado('Deshabitada')">
+            🔴 DESHABITADA / SIN USO
+          </button>
+        </div>
 
-          <!-- Geolocalización y Mapa con Pines de Estado -->
-          <div class="card" style="background:var(--surface-alt); padding:10px; margin-bottom:12px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
-              <strong style="font-size:0.84rem;">📍 Ubicación GPS y Mapa de Activos</strong>
-              <div style="display:flex; gap:6px; align-items:center;">
-                <input type="text" id="f-lat" placeholder="Latitud" style="width:115px; padding:5px 8px; font-size:0.8rem;" readonly />
-                <input type="text" id="f-lng" placeholder="Longitud" style="width:115px; padding:5px 8px; font-size:0.8rem;" readonly />
-                <button type="button" class="btn-sm btn-primary" onclick="obtenerGPSActual()">🎯 Mi Ubicación</button>
-              </div>
-            </div>
-            <div class="map-wrapper">
-              <button type="button" class="btn-sm btn-locate" onclick="centrarEnUsuario()">🧭 Centrar en mí</button>
-              <div id="map"></div>
-            </div>
-          </div>
-
-          <!-- Evidencia Fotográfica: 10 Posiciones en Orden Exacto (Mínimo 4 obligatorias) -->
-          <div class="card" style="background:var(--surface-alt); padding:10px; margin-bottom:12px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+        <!-- Botón Ingresar datos adicionales justo después de Habitada / Deshabitada -->
+        <div style="margin-bottom:10px;">
+          <button type="button" class="btn-secondary btn-sm" style="width:100%;" onclick="toggleDatosAdicionales()">
+            ➕ Ingresar datos adicionales (Marca, Modelo, Serie)
+          </button>
+          <div id="datosAdicionalesBox" class="hidden" style="margin-top:8px; padding:10px; border-radius:10px; background:var(--bg); border:1px solid var(--border);">
+            <div class="grid-2">
               <div>
-                <strong style="font-size:0.86rem;">📸 Evidencia Fotográfica (Mínimo 4 obligatorias / 10 posiciones)</strong>
-                <div style="font-size:0.74rem; color:var(--text-muted);">
-                  Sello visible inferior derecho + Metadatos EXIF (Activo, Fecha/Hora, GPS) + Respaldo automático en carpeta local.
-                </div>
+                <label for="marcaInput">Marca</label>
+                <input type="text" id="marcaInput" placeholder="Si aplica" oninput="alEditarCampoPreventivo()" />
               </div>
-              <span id="photo-counter" class="badge badge-pendiente">0 / 4 mín.</span>
+              <div>
+                <label for="modeloInput">Modelo</label>
+                <input type="text" id="modeloInput" placeholder="Si aplica" oninput="alEditarCampoPreventivo()" />
+              </div>
             </div>
-
-            <div id="photo-grid" class="photo-grid"></div>
+            <div style="margin-top:8px;">
+              <label for="serieInput">Número de Serie</label>
+              <input type="text" id="serieInput" placeholder="Si aplica" oninput="alEditarCampoPreventivo()" />
+            </div>
           </div>
+        </div>
 
-          <!-- Botones de Guardado -->
-          <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end;">
-            <button type="button" class="btn" onclick="limpiarFormulario()">Limpiar Campos</button>
-            <button type="submit" class="btn-primary" style="padding:11px 22px; font-size:0.95rem;">
-              💾 Guardar Registro y Respaldar Evidencia
+        <!-- Placa legible (Legible por default si fue escaneado; Sin placa si no) -->
+        <div style="margin-bottom:10px;">
+          <label>Placa de Activo Fijo <span id="placaAutoHint" style="color:var(--primary);"></span></label>
+          <div class="placa-row">
+            <button type="button" id="btnPlacaLegible" class="placa-opt selected" onclick="seleccionarPlaca('Legible')">
+              ✅ Placa Legible
+            </button>
+            <button type="button" id="btnSinPlaca" class="placa-opt" onclick="seleccionarPlaca('Sin placa')">
+              ⚠️ Sin Placa / Ilegible
             </button>
           </div>
-        </form>
-      </main>
-    </div>
+        </div>
+
+        <!-- Observaciones antes de las fotos -->
+        <div>
+          <label for="observacionesInput">Observaciones de Campo</label>
+          <textarea id="observacionesInput" rows="2" placeholder="Ej. Casa habitada en buen estado, vandalizada, puerta cerrada, etc." oninput="alEditarCampoPreventivo()"></textarea>
+        </div>
+      </section>
+
+      <!-- PASO 4: FOTOS (MÍNIMO 4) CON SELLO, EXIF Y NOMENCLATURA ACTIVO-CODIGO.JPG -->
+      <section class="card" id="paso4Card">
+        <div class="step-header">
+          <span class="step-title">Paso 4 · Fotos Selladas (Mínimo 4)</span>
+          <span id="photoCounterBadge" class="pill">0 / 4 mín.</span>
+        </div>
+
+        <p style="margin:0 0 8px; font-size:0.78rem; color:var(--text-muted);">
+          Cada foto se sella con <strong>ACTIVO</strong>, nomenclatura (ej. <code>01-11000123-ACT.jpg</code>) y <strong>GPS en EXIF</strong>.
+        </p>
+
+        <div id="photoGrid" class="photo-grid"></div>
+
+        <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn-secondary btn-sm" onclick="agregarSlotExtra()">+ Agregar foto extra (VAR)</button>
+          <button type="button" class="btn-secondary btn-sm" onclick="obtenerGPSActual()">📍 Actualizar GPS ahora</button>
+        </div>
+
+        <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="procesarFotoCapturada(event)" />
+
+        <div style="margin-top:14px;">
+          <button type="button" id="btnGuardarActivo" class="btn-green" style="width:100%; padding:14px; font-size:1rem;" onclick="guardarYFijarActivo()">
+            💾 GUARDAR ACTIVO (VERDE) Y LIMPIAR ÁREA
+          </button>
+        </div>
+      </section>
+
+      <!-- MAPA EN VIVO (GOOGLE MAPS / SATÉLITE + PINES DE TODOS LOS OPERADORES) -->
+      <section class="card">
+        <div class="step-header">
+          <span class="step-title">Mapa en Vivo · Avance de Equipo</span>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn-secondary btn-sm" onclick="centrarEnMiUbicacion()">🎯 Mi GPS</button>
+            <a id="gmapsExternalLink" href="https://maps.google.com" target="_blank" rel="noopener" style="text-decoration:none;">
+              <button type="button" class="btn-secondary btn-sm">🗺️ Google Maps</button>
+            </a>
+          </div>
+        </div>
+        <div id="gpsCoordsText" style="font-size:0.78rem; color:var(--text-muted); margin-bottom:8px;">
+          GPS: obteniendo ubicación...
+        </div>
+        <div id="mapContainer"></div>
+      </section>
+
+    </main>
 
     <footer>
-      Herramienta creada por Alejandro Basurto 2026 2027 — ICSSA Control de Activos
+      Herramienta creada por Alejandro Basurto 2026 2027 · ICSSA
     </footer>
   </div>
 
-  <!-- MODAL ESCÁNER QR / CÓDIGO DE BARRAS -->
-  <div id="scanner-modal">
-    <div class="modal-box">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <strong>📷 Escanear Etiqueta / QR</strong>
-        <button class="btn-sm btn-danger" onclick="cerrarEscaner()">Cerrar</button>
+  <!-- MODAL ESCÁNER -->
+  <div id="scannerModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="step-header">
+        <span class="step-title">📷 Escanear Placa / QR / Barras</span>
+        <button class="btn-red btn-sm" onclick="cerrarEscaner()">Cerrar</button>
       </div>
-      <div id="qr-reader" style="width:100%;"></div>
+      <div id="reader" style="width:100%; border-radius:10px; overflow:hidden;"></div>
+      <p style="font-size:0.8rem; color:var(--text-muted); margin:10px 0 0;">
+        Al detectar el código se llenan los datos automáticamente y se marca <strong>Placa Legible</strong> por defecto.
+      </p>
     </div>
   </div>
 
-  <!-- MODAL CONFIGURACIÓN SUPABASE (SOLO SUPERVISOR) -->
-  <div id="supa-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:1200; align-items:center; justify-content:center; padding:16px;">
-    <div class="modal-box">
-      <h3 style="margin-top:0;">⚙️ Credenciales Supabase</h3>
-      <p style="font-size:0.8rem; color:var(--text-muted);">Configura la URL y la Anon Key de tu proyecto para sincronizar en la nube.</p>
-      <div class="field">
-        <label>SUPABASE_URL</label>
-        <input type="text" id="cfg-supa-url" placeholder="https://tu-proyecto.supabase.co" />
+  <!-- MODAL BORRADORES PREVENTIVOS (AMARILLO) -->
+  <div id="borradoresModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="step-header">
+        <span class="step-title">🟡 Borradores Preventivos (No fijados)</span>
+        <button class="btn-secondary btn-sm" onclick="cerrarModal('borradoresModal')">Cerrar</button>
       </div>
-      <div class="field">
-        <label>SUPABASE_ANON_KEY</label>
-        <input type="text" id="cfg-supa-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." />
-      </div>
-      <div style="display:flex; gap:8px; justify-content:flex-end;">
-        <button onclick="document.getElementById('supa-modal').style.display='none'">Cancelar</button>
-        <button class="btn-primary" onclick="guardarConfigSupabase()">Guardar</button>
-      </div>
+      <p style="font-size:0.8rem; color:var(--text-muted); margin:0 0 10px;">
+        Si la app se cerró antes de guardar, aquí puedes retomar cualquier activo en amarillo sin empezar de cero.
+      </p>
+      <div id="listaBorradores"></div>
     </div>
   </div>
+
+  <!-- MODAL CONFIGURACIÓN BASE EXCEL Y SUPABASE -->
+  <div id="configModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="step-header">
+        <span class="step-title">⚙️ Base de Datos Excel y Nube</span>
+        <button class="btn-secondary btn-sm" onclick="cerrarModal('configModal')">Cerrar</button>
+      </div>
+
+      <div style="margin-bottom:14px;">
+        <label>1. Cargar Base de Activos (.xlsx / .xls / .csv)</label>
+        <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" onchange="importarExcelBase(event)" />
+        <p style="font-size:0.75rem; color:var(--text-muted); margin:4px 0 0;">
+          Detecta automáticamente columnas de Activo (<code>01-1100...</code>), Inventario/97, Descripción y Colonia/Área.
+        </p>
+      </div>
+
+      <hr style="border:0; border-top:1px solid var(--border); margin:12px 0;" />
+
+      <div style="margin-bottom:10px;">
+        <label>2. Conexión Supabase (Para ver fotos y semáforo verde de compañeros)</label>
+        <input type="text" id="supaUrlInput" placeholder="https://TU-PROYECTO.supabase.co" style="margin-bottom:8px;" />
+        <input type="password" id="supaKeyInput" placeholder="Supabase anon public key" />
+      </div>
+      <button class="btn-primary" style="width:100%;" onclick="guardarConfigNube()">Guardar y Sincronizar Nube</button>
+    </div>
+  </div>
+
+  <!-- MODAL VISOR DE FOTO -->
+  <div id="photoViewerModal" class="modal-backdrop hidden" onclick="cerrarModal('photoViewerModal')">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="step-header">
+        <span class="step-title" id="viewerTitle">Vista previa</span>
+        <button class="btn-secondary btn-sm" onclick="cerrarModal('photoViewerModal')">Cerrar</button>
+      </div>
+      <img id="viewerImg" src="" alt="Foto" style="width:100%; border-radius:10px;" />
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
 
   <script>
     // =========================================================================
-    // CONFIGURACIÓN INICIAL Y CONSTANTES DE FT ICSSA v2
+    // ESTADO GLOBAL Y ALMACENAMIENTO INDEXEDDB + LOCALSTORAGE
     // =========================================================================
-    const DEFAULT_SUPABASE_URL = localStorage.getItem('icssa_supa_url') || '';
-    const DEFAULT_SUPABASE_KEY = localStorage.getItem('icssa_supa_key') || '';
-    let supabaseClient = null;
-
-    function initSupabase() {
-      const url = localStorage.getItem('icssa_supa_url') || DEFAULT_SUPABASE_URL;
-      const key = localStorage.getItem('icssa_supa_key') || DEFAULT_SUPABASE_KEY;
-      if (url && key && window.supabase) {
-        supabaseClient = window.supabase.createClient(url, key);
-      }
-    }
-    initSupabase();
-
-    // 10 Posiciones fotográficas en orden estricto (primeras 4 obligatorias)
-    const PHOTO_SLOTS = [
-      { code: 'ACT', label: '1. Placa / Activo (ACT)', required: true },
-      { code: 'FTE', label: '2. Vista Frontal (FTE)', required: true },
-      { code: 'DER', label: '3. Lateral Derecho (DER)', required: true },
-      { code: 'IZQ', label: '4. Lateral Izquierdo (IZQ)', required: true },
-      { code: 'POS', label: '5. Vista Posterior (POS)', required: false },
-      { code: 'PAN', label: '6. Panorámica / Entorno (PAN)', required: false },
-      { code: 'DET', label: '7. Detalle / Serie (DET)', required: false },
-      { code: 'VAR', label: '8. Adicional 1 (VAR)', required: false },
-      { code: 'VA2', label: '9. Adicional 2 (VA2)', required: false },
-      { code: 'VA3', label: '10. Adicional 3 (VA3)', required: false }
-    ];
-
-    let currentUser = null; // { id: '1'..'10' | 'SUPERVISOR', role: 'OPERADOR' | 'SUPERVISOR' }
-    let activosDB = [];
-    let currentAsset = null;
-    let currentPhotos = {}; // { ACT: { dataUrl, filename, timestamp, lat, lng }, ... }
-    let map = null;
-    let markersLayer = null;
-    let userMarker = null;
-    let html5QrCode = null;
-    let localDirHandle = null; // File System Access API para carpeta local automática
-
-    // =========================================================================
-    // BÓVEDA LOCAL (INDEXEDDB) PARA EVITAR PÉRDIDA DE FOTOS Y DATOS SIN CONEXIÓN
-    // =========================================================================
-    const DB_NAME = 'FT_ICSSA_V2_VAULT';
+    const DB_NAME = "FT_ICSSA_V2_DB";
     const DB_VERSION = 1;
     let idb = null;
 
-    function openVault() {
+    const SLOTS_BASE = [
+      { code: "ACT", label: "1. Placa / Activo (ACT)" },
+      { code: "FTE", label: "2. Frente (FTE)" },
+      { code: "DER", label: "3. Lado Derecho (DER)" },
+      { code: "IZQ", label: "4. Lado Izquierdo (IZQ)" },
+      { code: "POS", label: "5. Posterior (POS)" },
+      { code: "PAN", label: "6. Panorámica (PAN)" }
+    ];
+
+    let state = {
+      usuario: null,
+      esSupervisor: false,
+      baseActivos: [],          // Catálogo importado de Excel
+      registrosVerdes: {},      // { "01-11000123": { ...datos, fotos: [...] } }
+      borradoresAmarillos: {},  // { "01-11000123": { ...datos, fotos: [...] } }
+      activoActual: "",
+      modoEdicion: false,       // False si está bloqueado en verde hasta pulsar "Editar"
+      escaneado: false,
+      estadoInmueble: "Habitada",
+      placaEstado: "Legible",
+      fotosActuales: [],        // [{ code, label, fileName, dataUrl, lat, lng }]
+      slotPendienteIdx: null,
+      gps: { lat: 30.373224, lng: -109.559525, valido: false },
+      snaConsecutivo: 1,
+      supaUrl: localStorage.getItem("ft_icssa_supa_url") || "",
+      supaKey: localStorage.getItem("ft_icssa_supa_key") || ""
+    };
+
+    let map = null;
+    let markersLayer = null;
+    let userMarker = null;
+    let html5QrScanner = null;
+
+    // =========================================================================
+    // INDEXEDDB PARA GUARDADO PREVENTIVO ROBUSTO (SIN PERDER FOTOS AL CERRAR)
+    // =========================================================================
+    function abrirIDB() {
       return new Promise((resolve, reject) => {
         const req = indexedDB.open(DB_NAME, DB_VERSION);
         req.onupgradeneeded = (e) => {
           const db = e.target.result;
-          if (!db.objectStoreNames.contains('activos')) {
-            db.createObjectStore('activos', { keyPath: 'activo' });
-          }
-          if (!db.objectStoreNames.contains('fotos_respaldo')) {
-            db.createObjectStore('fotos_respaldo', { keyPath: 'id' });
+          if (!db.objectStoreNames.contains("kv")) {
+            db.createObjectStore("kv");
           }
         };
         req.onsuccess = (e) => { idb = e.target.result; resolve(idb); };
@@ -668,764 +770,1132 @@
       });
     }
 
-    async function vaultPut(storeName, item) {
-      if (!idb) await openVault();
-      return new Promise((resolve, reject) => {
-        const tx = idb.transaction(storeName, 'readwrite');
-        tx.objectStore(storeName).put(item);
+    function idbSet(key, val) {
+      if (!idb) return Promise.resolve();
+      return new Promise((resolve) => {
+        const tx = idb.transaction("kv", "readwrite");
+        tx.objectStore("kv").put(val, key);
         tx.oncomplete = () => resolve();
-        tx.onerror = (e) => reject(e);
+        tx.onerror = () => resolve();
       });
     }
 
-    async function vaultGetAll(storeName) {
-      if (!idb) await openVault();
-      return new Promise((resolve, reject) => {
-        const tx = idb.transaction(storeName, 'readonly');
-        const req = tx.objectStore(storeName).getAll();
-        req.onsuccess = () => resolve(req.result || []);
-        req.onerror = (e) => reject(e);
+    function idbGet(key) {
+      if (!idb) return Promise.resolve(null);
+      return new Promise((resolve) => {
+        const tx = idb.transaction("kv", "readonly");
+        const req = tx.objectStore("kv").get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
       });
     }
 
     // =========================================================================
-    // CONTROL DE ACCESO Y CANDADOS ANTI-MANIPULACIÓN
+    // LOGIN Y SESIÓN
     // =========================================================================
     function iniciarSesion() {
-      const u = document.getElementById('login-user').value.trim().toUpperCase();
-      const p = document.getElementById('login-pass').value.trim();
-      const errEl = document.getElementById('login-error');
+      const user = document.getElementById("loginUser").value;
+      const pass = document.getElementById("loginPass").value.trim();
+      const errEl = document.getElementById("loginError");
 
-      // Acceso Supervisor
-      if (p === 'A290280B' || (u === 'SUPERVISOR' && p === 'A290280B')) {
-        currentUser = { id: u || 'SUPERVISOR', role: 'SUPERVISOR' };
-      } else {
-        // Usuarios 1 al 10 con contraseña 12345
-        const num = parseInt(u, 10);
-        if (!isNaN(num) && num >= 1 && num <= 10 && String(num) === u && p === '12345') {
-          currentUser = { id: 'Operador ' + num, role: 'OPERADOR' };
-        } else {
-          errEl.textContent = 'Credenciales inválidas. Usa usuario 1–10 con clave de operador o acceso de supervisor.';
+      if (user === "Supervisor") {
+        if (pass !== "A290280B") {
+          errEl.textContent = "Contraseña de Supervisor incorrecta.";
           return;
         }
+        state.esSupervisor = true;
+      } else {
+        if (pass !== "12345") {
+          errEl.textContent = "Contraseña incorrecta. Usa 12345 para operadores.";
+          return;
+        }
+        state.esSupervisor = false;
       }
 
-      errEl.textContent = '';
-      sessionStorage.setItem('icssa_session', JSON.stringify(currentUser));
-      activarInterfaz();
+      errEl.textContent = "";
+      state.usuario = user;
+      localStorage.setItem("ft_icssa_session", JSON.stringify({ usuario: user, esSupervisor: state.esSupervisor }));
+      entrarApp();
     }
 
     function cerrarSesion() {
-      sessionStorage.removeItem('icssa_session');
+      localStorage.removeItem("ft_icssa_session");
       location.reload();
     }
 
-    async function activarInterfaz() {
-      document.getElementById('login-screen').classList.add('hidden');
-      document.getElementById('app-screen').classList.remove('hidden');
+    async function entrarApp() {
+      document.getElementById("loginScreen").classList.add("hidden");
+      document.getElementById("appShell").classList.remove("hidden");
+      document.getElementById("userBadge").textContent = state.usuario;
 
-      document.getElementById('user-label').textContent = currentUser.id;
-      const badge = document.getElementById('role-badge');
-      badge.textContent = currentUser.role;
+      await abrirIDB();
+      const savedBase = await idbGet("baseActivos");
+      const savedVerdes = await idbGet("registrosVerdes");
+      const savedAmarillos = await idbGet("borradoresAmarillos");
+      const savedSna = await idbGet("snaConsecutivo");
 
-      // Candados anti-manipulación para personal flotante (OPERADOR)
-      const supActions = document.getElementById('supervisor-only-actions');
-      if (currentUser.role === 'SUPERVISOR') {
-        supActions.classList.remove('hidden');
-        supActions.style.display = 'flex';
+      if (Array.isArray(savedBase) && savedBase.length > 0) {
+        state.baseActivos = savedBase;
       } else {
-        supActions.classList.add('hidden');
+        // Registros de ejemplo iniciales mientras cargas tu Excel completo
+        state.baseActivos = [
+          { activo: "01-11000123", inventario: "9700123", descripcion: "CASA HABITACION TIPO A - COMEDOR Y SALA", colonia: "Colonia La Caridad" },
+          { activo: "01-11000644", inventario: "9700644", descripcion: "CASA HABITACION BLOQUE NORTE", colonia: "Colonia El Globo" },
+          { activo: "01-11000890", inventario: "9700890", descripcion: "COMEDOR EMPLEADOS PLANTA FUNDICION", colonia: "Planta Fundición" }
+        ];
+      }
+      if (savedVerdes) state.registrosVerdes = savedVerdes;
+      if (savedAmarillos) state.borradoresAmarillos = savedAmarillos;
+      if (savedSna) state.snaConsecutivo = savedSna;
+
+      inicializarSlotsFotos();
+      inicializarMapa();
+      obtenerGPSActual();
+      actualizarContadores();
+      actualizarEstadoRed();
+
+      // Restaurar último borrador abierto si la app se cerró inesperadamente
+      const ultimoActivoAbierto = localStorage.getItem("ft_icssa_activo_abierto");
+      if (ultimoActivoAbierto && state.borradoresAmarillos[ultimoActivoAbierto]) {
+        cargarBorradorAmarillo(ultimoActivoAbierto);
+        mostrarToast("🟡 Se recuperó tu borrador preventivo sin guardar");
       }
 
-      document.getElementById('folder-date-label').textContent = getFechaCarpeta();
-
-      await openVault();
-      activosDB = await vaultGetAll('activos');
-      renderPhotoSlots();
-      initMap();
-      actualizarFiltrosYJerarquia();
-      filtrarActivos();
-      obtenerGPSActual(true);
+      if (state.supaUrl && state.supaKey) {
+        sincronizarDesdeSupabase();
+      }
     }
-
-    // Restaurar sesión si sigue activa
-    window.addEventListener('DOMContentLoaded', () => {
-      if (localStorage.getItem('icssa_theme') === 'dark') {
-        document.body.classList.add('dark');
-      }
-      const saved = sessionStorage.getItem('icssa_session');
-      if (saved) {
-        currentUser = JSON.parse(saved);
-        activarInterfaz();
-      }
-    });
 
     function toggleTheme() {
-      document.body.classList.toggle('dark');
-      localStorage.setItem('icssa_theme', document.body.classList.contains('dark') ? 'dark' : 'light');
+      const html = document.documentElement;
+      const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      html.setAttribute("data-theme", next);
+      localStorage.setItem("ft_icssa_theme", next);
     }
+
+    function actualizarEstadoRed() {
+      const badge = document.getElementById("netBadge");
+      if (navigator.onLine) {
+        badge.textContent = "● En línea";
+        badge.className = "pill online";
+        if (state.supaUrl && state.supaKey) sincronizarColaPendiente();
+      } else {
+        badge.textContent = "● Sin señal (Local)";
+        badge.className = "pill offline";
+      }
+    }
+    window.addEventListener("online", actualizarEstadoRed);
+    window.addEventListener("offline", actualizarEstadoRed);
 
     // =========================================================================
-    // FECHAS, CONSECUTIVOS SNA Y JERARQUÍA C.C. -> ÁREA -> SUBÁREA
+    // BUSCADOR MULTI-CAMPO CON EQUIVALENCIA 97 <-> 01-1100
     // =========================================================================
-    function getFechaCarpeta() {
-      const d = new Date();
-      const yyyy = d.getFullYear();
-      const mm = String(d.getMonth() + 1).padStart(2, '0');
-      const dd = String(d.getDate()).padStart(2, '0');
-      return `${yyyy}-${mm}-${dd}`;
+    function normalizarCodigo(val) {
+      return String(val || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
     }
 
-    function getTimestampLegible() {
-      const d = new Date();
-      return d.toLocaleString('es-MX', {
-        year: 'numeric', month: '2-digit', day: '2-digit',
-        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
-      });
+    function expandirVariantesCodigo(qLimpio) {
+      const set = new Set([qLimpio]);
+      if (qLimpio.startsWith("97") && qLimpio.length > 2) {
+        const resto = qLimpio.slice(2);
+        set.add("011100" + resto);
+      }
+      if (qLimpio.startsWith("011100") && qLimpio.length > 6) {
+        const resto = qLimpio.slice(6);
+        set.add("97" + resto);
+      }
+      return Array.from(set).filter(Boolean);
     }
 
-    function generarSiguienteSNA() {
-      let maxNum = 0;
-      activosDB.forEach(a => {
-        const m = String(a.activo || '').match(/^SNA-(\d+)$/i);
-        if (m) {
-          const n = parseInt(m[1], 10);
-          if (n > maxNum) maxNum = n;
-        }
-      });
-      return 'SNA-' + String(maxNum + 1).padStart(4, '0');
-    }
+    function filtrarBuscador() {
+      const qRaw = document.getElementById("searchInput").value.trim();
+      const box = document.getElementById("searchResultsBox");
+      if (!qRaw) {
+        box.classList.add("hidden");
+        box.innerHTML = "";
+        return;
+      }
 
-    function nuevoActivoSNA() {
-      limpiarFormulario();
-      const sna = generarSiguienteSNA();
-      document.getElementById('f-activo').value = sna;
-      document.getElementById('f-placa').value = 'SIN PLACA';
-      document.getElementById('form-header-id').textContent = sna + ' (Nuevo SNA)';
-      obtenerGPSActual(true);
-    }
+      const qLower = qRaw.toLowerCase();
+      const qLimpio = normalizarCodigo(qRaw);
+      const variantes = expandirVariantesCodigo(qLimpio);
+      const palabras = qLower.split(/\s+/).filter(Boolean);
 
-    function actualizarFiltrosYJerarquia() {
-      const ccs = [...new Set(activosDB.map(a => a.cc).filter(Boolean))].sort();
-      const filterCc = document.getElementById('filter-cc');
-      const prev = filterCc.value;
-      filterCc.innerHTML = '<option value="TODOS">Todos los C.C.</option>' +
-        ccs.map(c => `<option value="${c}">${c}</option>`).join('');
-      if (ccs.includes(prev)) filterCc.value = prev;
+      const coincidencias = state.baseActivos.filter((item) => {
+        const act = String(item.activo || "");
+        const inv = String(item.inventario || "");
+        const desc = String(item.descripcion || "");
+        const col = String(item.colonia || "");
 
-      document.getElementById('list-cc').innerHTML = ccs.map(c => `<option value="${c}">`).join('');
-      actualizarCascadaArea();
-    }
+        const textoTotal = `${act} ${inv} ${desc} ${col}`.toLowerCase();
+        const cods = [normalizarCodigo(act), normalizarCodigo(inv)].filter(Boolean);
 
-    function actualizarCascadaArea() {
-      const ccVal = document.getElementById('f-cc').value.trim();
-      const filtrados = ccVal ? activosDB.filter(a => a.cc === ccVal) : activosDB;
-      const areas = [...new Set(filtrados.map(a => a.area).filter(Boolean))].sort();
-      document.getElementById('list-area').innerHTML = areas.map(ar => `<option value="${ar}">`).join('');
-      actualizarCascadaSubarea();
-    }
+        const matchCodigo = variantes.some((v) => cods.some((c) => c.includes(v)));
+        const matchTexto = palabras.every((p) => textoTotal.includes(p));
+        return matchCodigo || matchTexto;
+      }).slice(0, 35);
 
-    function actualizarCascadaSubarea() {
-      const ccVal = document.getElementById('f-cc').value.trim();
-      const areaVal = document.getElementById('f-area').value.trim();
-      const filtrados = activosDB.filter(a => (!ccVal || a.cc === ccVal) && (!areaVal || a.area === areaVal));
-      const subareas = [...new Set(filtrados.map(a => a.subarea).filter(Boolean))].sort();
-      document.getElementById('list-subarea').innerHTML = subareas.map(s => `<option value="${s}">`).join('');
-    }
+      if (coincidencias.length === 0) {
+        box.innerHTML = `<div class="result-item"><span style="font-size:0.82rem; color:var(--text-muted);">Sin coincidencias en base para "<strong>${escapeHtml(qRaw)}</strong>". Puedes ingresarlo manualmente abajo.</span></div>`;
+        box.classList.remove("hidden");
+        return;
+      }
 
-    // =========================================================================
-    // IMPORTACIÓN Y EXPORTACIÓN EXCEL (.XLSX / .CSV)
-    // =========================================================================
-    function importarExcel(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = async (e) => {
-        const wb = XLSX.read(e.target.result, { type: 'array' });
-        const sheet = wb.Sheets[wb.SheetNames[0]];
-        const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+      box.innerHTML = coincidencias.map((item, idx) => {
+        const yaVerde = !!state.registrosVerdes[item.activo];
+        const esAmarillo = !!state.borradoresAmarillos[item.activo];
+        const equivNota = (qLimpio.startsWith("97") && item.activo)
+          ? `<span class="tag-97">Equivale a ${escapeHtml(item.activo)}</span>`
+          : "";
 
-        let count = 0;
-        for (const r of rows) {
-          const activo = String(r.activo || r.ACTIVO || r['Numero de Activo'] || r['NÚMERO DE ACTIVO'] || '').trim();
-          if (!activo) continue;
-
-          const item = {
-            activo,
-            descripcion: String(r.descripcion || r.DESCRIPCION || r['Descripción'] || '').trim(),
-            cc: String(r.cc || r.CC || r['Centro de Costo'] || r['CENTRO DE COSTO'] || '').trim(),
-            area: String(r.area || r.AREA || r['Área'] || '').trim(),
-            subarea: String(r.subarea || r.SUBAREA || r['Subárea'] || '').trim(),
-            marca: String(r.marca || r.MARCA || '').trim(),
-            modelo: String(r.modelo || r.MODELO || '').trim(),
-            serie: String(r.serie || r.SERIE || '').trim(),
-            resguardante: String(r.resguardante || r.RESGUARDANTE || '').trim(),
-            estatus: String(r.estatus || r.ESTATUS || 'PENDIENTE').trim().toUpperCase(),
-            placa: String(r.placa || r.PLACA || 'SI').trim().toUpperCase(),
-            observaciones: String(r.observaciones || r.OBSERVACIONES || '').trim(),
-            lat: r.lat || r.LAT || '',
-            lng: r.lng || r.LNG || '',
-            fotos: {},
-            actualizado_por: r.actualizado_por || '',
-            fecha_actualizacion: r.fecha_actualizacion || ''
-          };
-          await vaultPut('activos', item);
-          count++;
-        }
-
-        activosDB = await vaultGetAll('activos');
-        actualizarFiltrosYJerarquia();
-        filtrarActivos();
-        actualizarPinesMapa();
-        alert(`Se importaron ${count} activos correctamente.`);
-      };
-      reader.readAsArrayBuffer(file);
-    }
-
-    function exportarExcel() {
-      const data = activosDB.map(a => ({
-        ACTIVO: a.activo,
-        ESTATUS: a.estatus,
-        PLACA: a.placa || 'SI',
-        DESCRIPCION: a.descripcion,
-        CENTRO_DE_COSTO: a.cc,
-        AREA: a.area,
-        SUBAREA: a.subarea,
-        MARCA: a.marca,
-        MODELO: a.modelo,
-        SERIE: a.serie,
-        RESGUARDANTE: a.resguardante,
-        OBSERVACIONES: a.observaciones,
-        LATITUD: a.lat,
-        LONGITUD: a.lng,
-        FOTOS_CAPTURADAS: Object.keys(a.fotos || {}).length,
-        NOMBRES_FOTOS: Object.values(a.fotos || {}).map(f => f.filename).join(', '),
-        OPERADOR: a.actualizado_por || '',
-        FECHA_VERIFICACION: a.fecha_actualizacion || ''
-      }));
-
-      const ws = XLSX.utils.json_to_sheet(data);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Inventario_ICSSA');
-      XLSX.writeFile(wb, `FT_ICSSA_v2_${getFechaCarpeta()}.xlsx`);
-    }
-
-    // =========================================================================
-    // LISTADO, FILTRADO Y SELECCIÓN DE ACTIVOS
-    // =========================================================================
-    function filtrarActivos() {
-      const q = document.getElementById('search-input').value.trim().toLowerCase();
-      const st = document.getElementById('filter-status').value;
-      const cc = document.getElementById('filter-cc').value;
-
-      const verif = activosDB.filter(a => a.estatus === 'VERIFICADO').length;
-      const pend = activosDB.filter(a => a.estatus === 'PENDIENTE').length;
-      document.getElementById('total-count').textContent = activosDB.length;
-      document.getElementById('stat-verif').textContent = verif;
-      document.getElementById('stat-pend').textContent = pend;
-
-      const listEl = document.getElementById('asset-list');
-      const filtrados = activosDB.filter(a => {
-        const matchQ = !q ||
-          String(a.activo).toLowerCase().includes(q) ||
-          String(a.descripcion).toLowerCase().includes(q) ||
-          String(a.serie).toLowerCase().includes(q);
-        const matchSt = st === 'TODOS' || a.estatus === st;
-        const matchCc = cc === 'TODOS' || a.cc === cc;
-        return matchQ && matchSt && matchCc;
-      });
-
-      listEl.innerHTML = filtrados.slice(0, 200).map(a => {
-        const badgeClass = a.estatus === 'VERIFICADO' ? 'badge-verificado'
-          : (a.estatus === 'NO LOCALIZADO' ? 'badge-no-localizado' : 'badge-pendiente');
-        const activeClass = (currentAsset && currentAsset.activo === a.activo) ? 'active' : '';
         return `
-          <div class="asset-item ${activeClass}" onclick="cargarActivo('${a.activo.replace(/'/g, "\'")}')">
-            <div style="min-width:0;">
-              <div style="font-weight:700; font-size:0.86rem;">${a.activo}</div>
-              <div style="font-size:0.76rem; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                ${a.descripcion || 'Sin descripción'}
-              </div>
-              <div style="font-size:0.7rem; color:var(--text-muted);">${a.cc || '-'} › ${a.area || '-'}</div>
+          <div class="result-item" onclick="seleccionarDeBuscador(${idx})">
+            <div class="result-codes">
+              <span class="tag-code">${escapeHtml(item.activo || "SIN ACTIVO")}</span>
+              ${item.inventario ? `<span class="tag-97">Inv/97: ${escapeHtml(item.inventario)}</span>` : ""}
+              ${equivNota}
+              ${yaVerde ? `<span class="tag-taken">🟢 YA TOMADO</span>` : ""}
+              ${!yaVerde && esAmarillo ? `<span class="tag-97">🟡 BORRADOR</span>` : ""}
             </div>
-            <span class="badge ${badgeClass}">${a.estatus}</span>
+            <div style="font-size:0.84rem; font-weight:600;">${escapeHtml(item.descripcion || "Sin descripción")}</div>
+            ${item.colonia ? `<div style="font-size:0.75rem; color:var(--text-muted);">Área: ${escapeHtml(item.colonia)}</div>` : ""}
           </div>
         `;
-      }).join('');
+      }).join("");
+
+      box._items = coincidencias;
+      box.classList.remove("hidden");
     }
 
-    function cargarActivo(codigo) {
-      const item = activosDB.find(a => a.activo === codigo);
+    function buscarDirecto() {
+      filtrarBuscador();
+      const box = document.getElementById("searchResultsBox");
+      if (box._items && box._items.length === 1) {
+        seleccionarDeBuscador(0);
+      }
+    }
+
+    function seleccionarDeBuscador(idx, desdeEscaner = false) {
+      const box = document.getElementById("searchResultsBox");
+      const item = box._items ? box._items[idx] : null;
       if (!item) return;
-      currentAsset = item;
 
-      document.getElementById('form-header-id').textContent = item.activo;
-      const activoInput = document.getElementById('f-activo');
-      activoInput.value = item.activo;
-      // Candado anti-manipulación: el operador no puede alterar códigos existentes del padrón
-      activoInput.readOnly = (currentUser.role !== 'SUPERVISOR' && !item.activo.startsWith('SNA-'));
+      box.classList.add("hidden");
+      document.getElementById("searchInput").value = item.activo || item.inventario || "";
 
-      document.getElementById('f-estatus').value = item.estatus || 'PENDIENTE';
-      document.getElementById('f-placa').value = item.placa || 'SI';
-      document.getElementById('f-descripcion').value = item.descripcion || '';
-      document.getElementById('f-cc').value = item.cc || '';
-      actualizarCascadaArea();
-      document.getElementById('f-area').value = item.area || '';
-      actualizarCascadaSubarea();
-      document.getElementById('f-subarea').value = item.subarea || '';
-      document.getElementById('f-marca').value = item.marca || '';
-      document.getElementById('f-modelo').value = item.modelo || '';
-      document.getElementById('f-serie').value = item.serie || '';
-      document.getElementById('f-resguardante').value = item.resguardante || '';
-      document.getElementById('f-observaciones').value = item.observaciones || '';
-      document.getElementById('f-lat').value = item.lat || '';
-      document.getElementById('f-lng').value = item.lng || '';
-
-      currentPhotos = JSON.parse(JSON.stringify(item.fotos || {}));
-      renderPhotoSlots();
-      filtrarActivos();
-
-      if (item.lat && item.lng && map) {
-        map.setView([parseFloat(item.lat), parseFloat(item.lng)], 18);
-      }
-    }
-
-    function siguientePendiente() {
-      const pend = activosDB.find(a => a.estatus === 'PENDIENTE' && (!currentAsset || a.activo !== currentAsset.activo));
-      if (pend) cargarActivo(pend.activo);
-      else alert('No hay más activos pendientes en la lista.');
-    }
-
-    function limpiarFormulario() {
-      currentAsset = null;
-      currentPhotos = {};
-      document.getElementById('asset-form').reset();
-      document.getElementById('f-activo').readOnly = false;
-      document.getElementById('form-header-id').textContent = 'Nuevo Registro';
-      renderPhotoSlots();
-    }
-
-    // =========================================================================
-    // CAPTURA DE FOTOS + SELLO VISIBLE INFERIOR DERECHO + METADATOS EXIF + RESPALDO
-    // =========================================================================
-    function renderPhotoSlots() {
-      const grid = document.getElementById('photo-grid');
-      const totalCapturadas = Object.keys(currentPhotos).length;
-      const counter = document.getElementById('photo-counter');
-      counter.textContent = `${totalCapturadas} / 4 mín. (${totalCapturadas}/10)`;
-      counter.className = totalCapturadas >= 4 ? 'badge badge-verificado' : 'badge badge-pendiente';
-
-      grid.innerHTML = PHOTO_SLOTS.map(slot => {
-        const photo = currentPhotos[slot.code];
-        const cls = `photo-slot ${slot.required ? 'required' : ''} ${photo ? 'filled' : ''}`;
-        return `
-          <div class="${cls}">
-            <div class="photo-slot-header">
-              <span>${slot.label}</span>
-              ${slot.required ? '<span style="color:var(--primary);">*</span>' : ''}
-            </div>
-            ${photo
-              ? `<img src="${photo.dataUrl}" class="photo-preview" alt="${slot.code}" />
-                 <div style="font-size:0.65rem; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis;">${photo.filename}</div>`
-              : `<div class="photo-preview" style="display:flex; align-items:center; justify-content:center; color:#94a3b8; font-size:0.75rem;">Sin foto</div>`
-            }
-            <div class="photo-actions">
-              <label class="btn btn-sm btn-primary" style="margin:0; flex:1;">
-                📷 ${photo ? 'Retomar' : 'Tomar'}
-                <input type="file" accept="image/*" capture="environment" class="hidden" onchange="procesarFoto(event, '${slot.code}')" />
-              </label>
-              ${photo && currentUser.role === 'SUPERVISOR'
-                ? `<button type="button" class="btn-sm btn-danger" onclick="eliminarFoto('${slot.code}')">✕</button>`
-                : ''
-              }
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function eliminarFoto(code) {
-      delete currentPhotos[code];
-      renderPhotoSlots();
-    }
-
-    function decimalToDmsRational(degFloat) {
-      const absolute = Math.abs(degFloat);
-      const degrees = Math.floor(absolute);
-      const minutesNotTruncated = (absolute - degrees) * 60;
-      const minutes = Math.floor(minutesNotTruncated);
-      const seconds = Math.round((minutesNotTruncated - minutes) * 60 * 100);
-      return [[degrees, 1], [minutes, 1], [seconds, 100]];
-    }
-
-    async function procesarFoto(event, slotCode) {
-      const file = event.target.files[0];
-      if (!file) return;
-
-      const activoCode = document.getElementById('f-activo').value.trim() || 'SIN_ACTIVO';
-      const lat = document.getElementById('f-lat').value.trim() || '0.000000';
-      const lng = document.getElementById('f-lng').value.trim() || '0.000000';
-      const timestamp = getTimestampLegible();
-      const filename = `${activoCode}_${slotCode}.jpg`;
-
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const img = new Image();
-        img.onload = async () => {
-          const canvas = document.createElement('canvas');
-          const maxW = 1600;
-          const scale = img.width > maxW ? maxW / img.width : 1;
-          canvas.width = Math.round(img.width * scale);
-          canvas.height = Math.round(img.height * scale);
-
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-          // Sello visible en la esquina inferior derecha
-          const lines = [
-            `ICSSA | ACTIVO: ${activoCode} [${slotCode}]`,
-            `FECHA: ${timestamp}`,
-            `GPS: ${lat}, ${lng} | OP: ${currentUser.id}`
-          ];
-          const fontSize = Math.max(15, Math.round(canvas.width * 0.019));
-          ctx.font = `bold ${fontSize}px monospace`;
-          const padding = Math.round(fontSize * 0.65);
-          const lineHeight = Math.round(fontSize * 1.28);
-
-          let maxTextW = 0;
-          lines.forEach(l => {
-            const w = ctx.measureText(l).width;
-            if (w > maxTextW) maxTextW = w;
-          });
-
-          const boxW = maxTextW + padding * 2;
-          const boxH = lines.length * lineHeight + padding * 1.5;
-          const boxX = canvas.width - boxW - 14;
-          const boxY = canvas.height - boxH - 14;
-
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-          ctx.fillRect(boxX, boxY, boxW, boxH);
-          ctx.strokeStyle = '#38bdf8';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(boxX, boxY, boxW, boxH);
-
-          ctx.fillStyle = '#ffffff';
-          lines.forEach((line, idx) => {
-            ctx.fillText(line, boxX + padding, boxY + padding + (idx + 0.85) * lineHeight);
-          });
-
-          let jpegDataUrl = canvas.toDataURL('image/jpeg', 0.88);
-
-          // Incrustar metadatos EXIF (Activo, Fecha/Hora y GPS)
-          try {
-            if (window.piexif) {
-              const exifObj = { '0th': {}, 'Exif': {}, 'GPS': {} };
-              exifObj['0th'][piexif.ImageIFD.ImageDescription] = `Activo:${activoCode}|Slot:${slotCode}|Op:${currentUser.id}`;
-              exifObj['0th'][piexif.ImageIFD.Software] = 'FT ICSSA v2 - Alejandro Basurto';
-              exifObj['0th'][piexif.ImageIFD.DateTime] = timestamp;
-              exifObj['Exif'][piexif.ExifIFD.UserComment] = `ICSSA|${activoCode}|${slotCode}|${timestamp}|${lat},${lng}`;
-
-              const latNum = parseFloat(lat);
-              const lngNum = parseFloat(lng);
-              if (!isNaN(latNum) && !isNaN(lngNum) && (latNum !== 0 || lngNum !== 0)) {
-                exifObj['GPS'][piexif.GPSIFD.GPSLatitudeRef] = latNum >= 0 ? 'N' : 'S';
-                exifObj['GPS'][piexif.GPSIFD.GPSLatitude] = decimalToDmsRational(latNum);
-                exifObj['GPS'][piexif.GPSIFD.GPSLongitudeRef] = lngNum >= 0 ? 'E' : 'W';
-                exifObj['GPS'][piexif.GPSIFD.GPSLongitude] = decimalToDmsRational(lngNum);
-              }
-              const exifBytes = piexif.dump(exifObj);
-              jpegDataUrl = piexif.insert(exifBytes, jpegDataUrl);
-            }
-          } catch (exifErr) {
-            console.warn('EXIF warning:', exifErr);
-          }
-
-          const photoRecord = {
-            dataUrl: jpegDataUrl,
-            filename,
-            slot: slotCode,
-            activo: activoCode,
-            fechaCarpeta: getFechaCarpeta(),
-            timestamp,
-            lat,
-            lng
-          };
-
-          currentPhotos[slotCode] = photoRecord;
-          renderPhotoSlots();
-
-          // Guardar respaldo inmediato en Bóveda Local (IndexedDB) por fecha
-          await vaultPut('fotos_respaldo', {
-            id: `${getFechaCarpeta()}_${filename}`,
-            ...photoRecord
-          });
-
-          // Si el usuario vinculó carpeta local en Windows/Android, escribir archivo directo
-          await guardarEnCarpetaLocal(photoRecord);
-        };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
-    }
-
-    async function guardarEnCarpetaLocal(photoRecord) {
-      try {
-        if (!localDirHandle && window.showDirectoryPicker) {
-          // Opcional: si ya dio permiso antes se usa sin molestar
-          return;
-        }
-        if (localDirHandle) {
-          const dateDir = await localDirHandle.getDirectoryHandle(`ICSSA_${photoRecord.fechaCarpeta}`, { create: true });
-          const fileHandle = await dateDir.getFileHandle(photoRecord.filename, { create: true });
-          const writable = await fileHandle.createWritable();
-          const res = await fetch(photoRecord.dataUrl);
-          const blob = await res.blob();
-          await writable.write(blob);
-          await writable.close();
-        }
-      } catch (err) {
-        console.warn('Respaldo directo en carpeta local omitido:', err);
-      }
-    }
-
-    async function descargarRespaldoFechaZip() {
-      const hoy = getFechaCarpeta();
-      const todas = await vaultGetAll('fotos_respaldo');
-      const deHoy = todas.filter(f => f.fechaCarpeta === hoy);
-
-      if (deHoy.length === 0) {
-        alert(`No hay fotos respaldadas hoy (${hoy}) en la bóveda local.`);
-        return;
-      }
-
-      const zip = new JSZip();
-      const folder = zip.folder(`Respaldo_ICSSA_${hoy}`);
-      deHoy.forEach(f => {
-        const base64Data = f.dataUrl.split(',')[1];
-        folder.file(f.filename, base64Data, { base64: true });
+      cargarActivoEnFormulario({
+        activo: item.activo || item.inventario,
+        inventario: item.inventario || "",
+        descripcion: item.descripcion || "",
+        colonia: item.colonia || "",
+        escaneado: desdeEscaner
       });
-
-      const blob = await zip.generateAsync({ type: 'blob' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `Respaldo_ICSSA_${hoy}.zip`;
-      a.click();
-    }
-
-    // =========================================================================
-    // GUARDADO DE REGISTRO Y VALIDACIÓN DE 4 FOTOS MÍNIMAS
-    // =========================================================================
-    async function guardarActivo(event) {
-      event.preventDefault();
-
-      const estatus = document.getElementById('f-estatus').value;
-      const numFotos = Object.keys(currentPhotos).length;
-
-      // Exigir mínimo 4 fotos para marcar como VERIFICADO
-      if (estatus === 'VERIFICADO' && numFotos < 4) {
-        alert(`Para guardar como VERIFICADO debes capturar al menos las 4 fotos obligatorias (llevas ${numFotos}).`);
-        return;
-      }
-
-      const activo = document.getElementById('f-activo').value.trim();
-      const record = {
-        activo,
-        estatus,
-        placa: document.getElementById('f-placa').value,
-        descripcion: document.getElementById('f-descripcion').value.trim(),
-        cc: document.getElementById('f-cc').value.trim(),
-        area: document.getElementById('f-area').value.trim(),
-        subarea: document.getElementById('f-subarea').value.trim(),
-        marca: document.getElementById('f-marca').value.trim(),
-        modelo: document.getElementById('f-modelo').value.trim(),
-        serie: document.getElementById('f-serie').value.trim(),
-        resguardante: document.getElementById('f-resguardante').value.trim(),
-        observaciones: document.getElementById('f-observaciones').value.trim(),
-        lat: document.getElementById('f-lat').value.trim(),
-        lng: document.getElementById('f-lng').value.trim(),
-        fotos: currentPhotos,
-        actualizado_por: currentUser.id,
-        fecha_actualizacion: getTimestampLegible()
-      };
-
-      await vaultPut('activos', record);
-      activosDB = await vaultGetAll('activos');
-      currentAsset = record;
-
-      actualizarFiltrosYJerarquia();
-      filtrarActivos();
-      actualizarPinesMapa();
-
-      if (supabaseClient) {
-        sincronizarRegistroSupabase(record);
-      }
-
-      alert(`Activo ${activo} guardado y respaldado localmente (${numFotos} fotos).`);
-    }
-
-    // =========================================================================
-    // MAPA CON PINES POR ESTATUS Y BOTÓN DE UBICACIÓN
-    // =========================================================================
-    function initMap() {
-      if (map) return;
-      // Coordenadas base Sonora / Nacozari - Mexcobre
-      map = L.map('map').setView([30.375, -109.685], 14);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap'
-      }).addTo(map);
-
-      markersLayer = L.layerGroup().addTo(map);
-      actualizarPinesMapa();
-    }
-
-    function crearIconoPin(estatus) {
-      const color = estatus === 'VERIFICADO' ? '#16a34a'
-        : (estatus === 'NO LOCALIZADO' ? '#dc2626' : '#f59e0b');
-      return L.divIcon({
-        className: 'custom-pin',
-        html: `<div style="background:${color}; width:16px; height:16px; border-radius:50%; border:2.5px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,0.5);"></div>`,
-        iconSize: [16, 16],
-        iconAnchor: [8, 8]
-      });
-    }
-
-    function actualizarPinesMapa() {
-      if (!markersLayer) return;
-      markersLayer.clearLayers();
-      activosDB.forEach(a => {
-        const lat = parseFloat(a.lat);
-        const lng = parseFloat(a.lng);
-        if (!isNaN(lat) && !isNaN(lng)) {
-          const m = L.marker([lat, lng], { icon: crearIconoPin(a.estatus) });
-          m.bindPopup(`<strong>${a.activo}</strong><br>${a.descripcion || ''}<br>Estatus: <b>${a.estatus}</b>`);
-          m.on('click', () => cargarActivo(a.activo));
-          markersLayer.addLayer(m);
-        }
-      });
-    }
-
-    function obtenerGPSActual(silencioso = false) {
-      if (!navigator.geolocation) {
-        if (!silencioso) alert('Este dispositivo no soporta geolocalización GPS.');
-        return;
-      }
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const lat = pos.coords.latitude.toFixed(6);
-          const lng = pos.coords.longitude.toFixed(6);
-          document.getElementById('f-lat').value = lat;
-          document.getElementById('f-lng').value = lng;
-
-          if (map) {
-            if (userMarker) map.removeLayer(userMarker);
-            userMarker = L.circleMarker([lat, lng], {
-              radius: 8, color: '#1d4ed8', fillColor: '#3b82f6', fillOpacity: 0.9
-            }).addTo(map).bindPopup('Tu ubicación actual');
-            map.setView([lat, lng], 18);
-          }
-        },
-        (err) => {
-          if (!silencioso) alert('No se pudo obtener la ubicación GPS. Verifica los permisos de ubicación.');
-        },
-        { enableHighAccuracy: true, timeout: 10000 }
-      );
-    }
-
-    function centrarEnUsuario() {
-      obtenerGPSActual(false);
     }
 
     // =========================================================================
     // ESCÁNER DE CÓDIGO DE BARRAS / QR
     // =========================================================================
     function abrirEscaner() {
-      document.getElementById('scanner-modal').style.display = 'flex';
-      html5QrCode = new Html5Qrcode('qr-reader');
-      html5QrCode.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 250, height: 180 } },
+      document.getElementById("scannerModal").classList.remove("hidden");
+      html5QrScanner = new Html5Qrcode("reader");
+      html5QrScanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 250, height: 150 } },
         (decodedText) => {
           cerrarEscaner();
-          document.getElementById('search-input').value = decodedText.trim();
-          filtrarActivos();
-          const exact = activosDB.find(a => a.activo.toLowerCase() === decodedText.trim().toLowerCase());
-          if (exact) cargarActivo(exact.activo);
+          procesarCodigoEscaneado(decodedText);
         },
         () => {}
-      ).catch(() => {
-        alert('No se pudo iniciar la cámara para escanear.');
+      ).catch((err) => {
+        mostrarToast("No se pudo abrir cámara: " + err);
         cerrarEscaner();
       });
     }
 
     function cerrarEscaner() {
-      document.getElementById('scanner-modal').style.display = 'none';
-      if (html5QrCode) {
-        html5QrCode.stop().catch(() => {});
-        html5QrCode = null;
+      document.getElementById("scannerModal").classList.add("hidden");
+      if (html5QrScanner) {
+        html5QrScanner.stop().catch(() => {});
+        html5QrScanner = null;
       }
     }
 
-    // =========================================================================
-    // SINCRONIZACIÓN CON SUPABASE
-    // =========================================================================
-    function configurarSupabaseModal() {
-      document.getElementById('cfg-supa-url').value = localStorage.getItem('icssa_supa_url') || '';
-      document.getElementById('cfg-supa-key').value = localStorage.getItem('icssa_supa_key') || '';
-      document.getElementById('supa-modal').style.display = 'flex';
-    }
+    function procesarCodigoEscaneado(codigoRaw) {
+      const limpio = String(codigoRaw || "").trim().toUpperCase();
+      document.getElementById("searchInput").value = limpio;
+      const qNorm = normalizarCodigo(limpio);
+      const variantes = expandirVariantesCodigo(qNorm);
 
-    function guardarConfigSupabase() {
-      const url = document.getElementById('cfg-supa-url').value.trim();
-      const key = document.getElementById('cfg-supa-key').value.trim();
-      localStorage.setItem('icssa_supa_url', url);
-      localStorage.setItem('icssa_supa_key', key);
-      initSupabase();
-      document.getElementById('supa-modal').style.display = 'none';
-      alert('Configuración de Supabase guardada.');
-    }
+      const encontrado = state.baseActivos.find((item) => {
+        const c1 = normalizarCodigo(item.activo);
+        const c2 = normalizarCodigo(item.inventario);
+        return variantes.includes(c1) || variantes.includes(c2);
+      });
 
-    async function sincronizarRegistroSupabase(record) {
-      if (!supabaseClient) return;
-      try {
-        const payload = { ...record };
-        // Se envían metadatos y nombres de foto; las imágenes pesadas quedan respaldadas en bóveda/storage
-        payload.fotos_meta = Object.values(record.fotos || {}).map(f => ({
-          slot: f.slot, filename: f.filename, timestamp: f.timestamp, lat: f.lat, lng: f.lng
-        }));
-        delete payload.fotos;
-        await supabaseClient.from('activos_icssa').upsert(payload, { onConflict: 'activo' });
-      } catch (err) {
-        console.warn('Error al sincronizar registro con Supabase:', err);
+      if (encontrado) {
+        cargarActivoEnFormulario({
+          activo: encontrado.activo,
+          inventario: encontrado.inventario || "",
+          descripcion: encontrado.descripcion || "",
+          colonia: encontrado.colonia || "",
+          escaneado: true
+        });
+        mostrarToast("✅ Placa escaneada: " + encontrado.activo);
+      } else {
+        cargarActivoEnFormulario({
+          activo: limpio,
+          inventario: limpio.startsWith("97") ? limpio : "",
+          descripcion: "",
+          colonia: "",
+          escaneado: true
+        });
+        mostrarToast("📷 Código escaneado (nuevo): " + limpio);
       }
     }
 
-    async function sincronizarSupabase() {
-      if (!supabaseClient) {
-        alert('Supabase no está configurado aún. Un supervisor puede ingresar la URL y Anon Key en "Config. Supabase".');
+    function generarCodigoSNA() {
+      const code = "SNA-" + String(state.snaConsecutivo).padStart(4, "0");
+      state.snaConsecutivo += 1;
+      idbSet("snaConsecutivo", state.snaConsecutivo);
+      cargarActivoEnFormulario({
+        activo: code,
+        inventario: "",
+        descripcion: "ACTIVO SIN NÚMERO IDENTIFICADO EN CAMPO",
+        colonia: document.getElementById("centroCostosInput").value,
+        escaneado: false
+      });
+      seleccionarPlaca("Sin placa");
+    }
+
+    // =========================================================================
+    // CARGA DE ACTIVO, SEMÁFORO VERDE/AMARILLO Y BLOQUEO DE EDICIÓN
+    // =========================================================================
+    function cargarActivoEnFormulario({ activo, inventario, descripcion, colonia, escaneado }) {
+      const actKey = String(activo || "").trim().toUpperCase();
+      state.activoActual = actKey;
+      state.escaneado = !!escaneado;
+
+      // 1. Verificar si YA ESTÁ TOMADO (SEMÁFORO VERDE)
+      if (state.registrosVerdes[actKey]) {
+        const reg = state.registrosVerdes[actKey];
+        state.modoEdicion = false;
+        rellenarCamposDesdeRegistro(reg);
+        mostrarSemaforoVerde(reg);
+        bloquearFormulario(true);
         return;
       }
-      let enviados = 0;
-      for (const a of activosDB) {
-        if (a.estatus !== 'PENDIENTE') {
-          await sincronizarRegistroSupabase(a);
-          enviados++;
-        }
+
+      // 2. Verificar si existe BORRADOR PREVENTIVO (SEMÁFORO AMARILLO)
+      if (state.borradoresAmarillos[actKey]) {
+        const bor = state.borradoresAmarillos[actKey];
+        state.modoEdicion = true;
+        rellenarCamposDesdeRegistro(bor);
+        mostrarSemaforoAmarillo(bor);
+        bloquearFormulario(false);
+        return;
       }
-      alert(`Sincronización completada: ${enviados} registros verificados enviados a Supabase.`);
+
+      // 3. Activo nuevo limpio con valores por defecto
+      state.modoEdicion = true;
+      document.getElementById("activoInput").value = actKey;
+      document.getElementById("equivalenciaInput").value = inventario || "";
+      document.getElementById("descripcionInput").value = descripcion || "";
+      if (colonia) document.getElementById("centroCostosInput").value = colonia;
+      document.getElementById("condicionSelect").value = "Bueno";
+      seleccionarEstado("Habitada", true);
+      seleccionarPlaca(escaneado ? "Legible" : "Legible", true);
+      document.getElementById("placaAutoHint").textContent = escaneado ? "(Auto por escáner)" : "";
+      document.getElementById("marcaInput").value = "";
+      document.getElementById("modeloInput").value = "";
+      document.getElementById("serieInput").value = "";
+      document.getElementById("observacionesInput").value = "";
+      inicializarSlotsFotos();
+      actualizarSubcarpeta();
+      bloquearFormulario(false);
+      document.getElementById("semaforoBanner").classList.add("hidden");
+      guardarBorradorPreventivo();
     }
 
-    async function limpiarBovedaLocal() {
-      if (!confirm('¿Seguro que deseas borrar la base local de este dispositivo? Asegúrate de haber exportado el Excel y respaldo ZIP primero.')) return;
-      const req = indexedDB.deleteDatabase(DB_NAME);
-      req.onsuccess = () => location.reload();
+    function rellenarCamposDesdeRegistro(reg) {
+      document.getElementById("activoInput").value = reg.activo || "";
+      document.getElementById("equivalenciaInput").value = reg.inventario || "";
+      document.getElementById("descripcionInput").value = reg.descripcion || "";
+      document.getElementById("centroCostosInput").value = reg.colonia || "";
+      document.getElementById("subareaInput").value = reg.subarea || "";
+      document.getElementById("condicionSelect").value = reg.condicion || "Bueno";
+      seleccionarEstado(reg.estado || "Habitada", true);
+      seleccionarPlaca(reg.placa || "Legible", true);
+      document.getElementById("marcaInput").value = reg.marca || "";
+      document.getElementById("modeloInput").value = reg.modelo || "";
+      document.getElementById("serieInput").value = reg.serie || "";
+      document.getElementById("observacionesInput").value = reg.observaciones || "";
+
+      if (reg.marca || reg.modelo || reg.serie) {
+        document.getElementById("datosAdicionalesBox").classList.remove("hidden");
+      }
+
+      inicializarSlotsFotos();
+      if (Array.isArray(reg.fotos)) {
+        reg.fotos.forEach((f, i) => {
+          if (state.fotosActuales[i]) {
+            state.fotosActuales[i] = { ...state.fotosActuales[i], ...f };
+          } else {
+            state.fotosActuales.push(f);
+          }
+        });
+      }
+      renderizarSlotsFotos();
+      actualizarSubcarpeta();
     }
 
-    // Registrar Service Worker para funcionamiento offline
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('sw.js').catch(() => {});
+    function mostrarSemaforoVerde(reg) {
+      const banner = document.getElementById("semaforoBanner");
+      const thumbsHtml = (reg.fotos || [])
+        .filter((f) => f && f.dataUrl)
+        .map((f, idx) => `<img src="${f.dataUrl}" alt="Foto ${idx+1}" onclick="verFotoGrande('${f.dataUrl}', '${escapeHtml(f.fileName || reg.activo)}')" />`)
+        .join("");
+
+      banner.className = "semaforo-box semaforo-verde";
+      banner.innerHTML = `
+        <div class="semaforo-title">
+          <span>🟢 ACTIVO YA LEVANTADO por ${escapeHtml(reg.operador || "Compañero")} (${escapeHtml(reg.fecha || "")})</span>
+          <button type="button" class="btn-amber btn-sm" onclick="habilitarEdicionSobreVerde()">✏️ Editar / Reescribir</button>
+        </div>
+        <div style="font-size:0.8rem; margin-top:4px; color:var(--text);">
+          Estado: <strong>${escapeHtml(reg.estado || "")}</strong> · Condición: <strong>${escapeHtml(reg.condicion || "Bueno")}</strong> · Subárea: <strong>${escapeHtml(reg.subarea || "General")}</strong>
+        </div>
+        ${thumbsHtml ? `<div class="thumbs-strip">${thumbsHtml}</div>` : `<div style="font-size:0.76rem; margin-top:6px;">Sin miniaturas locales disponibles.</div>`}
+      `;
+      banner.classList.remove("hidden");
     }
+
+    function mostrarSemaforoAmarillo(bor) {
+      const banner = document.getElementById("semaforoBanner");
+      banner.className = "semaforo-box semaforo-amarillo";
+      banner.innerHTML = `
+        <div class="semaforo-title">
+          <span>🟡 BORRADOR PREVENTIVO (Aún no fijado en verde)</span>
+          <button type="button" class="btn-red btn-sm" onclick="descartarBorrador('${escapeHtml(bor.activo)}')">Descartar</button>
+        </div>
+        <div style="font-size:0.78rem; margin-top:4px; color:var(--text);">
+          Tus datos y fotos se están respaldando automáticamente. Pulsa <strong>Guardar Activo</strong> al completar las 4 fotos mínimas.
+        </div>
+      `;
+      banner.classList.remove("hidden");
+    }
+
+    function habilitarEdicionSobreVerde() {
+      state.modoEdicion = true;
+      bloquearFormulario(false);
+      mostrarToast("✏️ Modo edición activo: ya puedes modificar datos o tomar fotos nuevas");
+    }
+
+    function bloquearFormulario(bloquear) {
+      const ids = [
+        "activoInput", "equivalenciaInput", "descripcionInput",
+        "centroCostosInput", "condicionSelect", "subareaInput",
+        "marcaInput", "modeloInput", "serieInput", "observacionesInput"
+      ];
+      ids.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = bloquear;
+      });
+      document.getElementById("btnGuardarActivo").disabled = bloquear;
+      document.getElementById("btnGuardarActivo").style.opacity = bloquear ? "0.5" : "1";
+    }
+
+    // =========================================================================
+    // CONTROLES DE PASO 2 Y PASO 3
+    // =========================================================================
+    function prefijarSubarea(prefijo) {
+      const input = document.getElementById("subareaInput");
+      if (input.disabled) return;
+      input.value = prefijo;
+      input.focus();
+      actualizarSubcarpeta();
+      alEditarCampoPreventivo();
+    }
+
+    function actualizarSubcarpeta() {
+      const sub = document.getElementById("subareaInput").value.trim() || "General";
+      document.getElementById("carpetaPreview").textContent = "📁 Subcarpeta: " + sub;
+    }
+
+    function seleccionarEstado(estado, silencioso = false) {
+      if (!state.modoEdicion && !silencioso) return;
+      state.estadoInmueble = estado;
+      const bHab = document.getElementById("btnHabitada");
+      const bDes = document.getElementById("btnDeshabitada");
+      bHab.className = "estado-btn" + (estado === "Habitada" ? " active-habitada" : "");
+      bDes.className = "estado-btn" + (estado === "Deshabitada" ? " active-deshabitada" : "");
+      if (!silencioso) alEditarCampoPreventivo();
+    }
+
+    function toggleDatosAdicionales() {
+      document.getElementById("datosAdicionalesBox").classList.toggle("hidden");
+    }
+
+    function seleccionarPlaca(valor, silencioso = false) {
+      if (!state.modoEdicion && !silencioso) return;
+      state.placaEstado = valor;
+      document.getElementById("btnPlacaLegible").className = "placa-opt" + (valor === "Legible" ? " selected" : "");
+      document.getElementById("btnSinPlaca").className = "placa-opt" + (valor === "Sin placa" ? " selected" : "");
+      if (!silencioso) alEditarCampoPreventivo();
+    }
+
+    // =========================================================================
+    // GUARDADO PREVENTIVO EN AMARILLO (AUTO-RESPALDO ANTE CIERRES)
+    // =========================================================================
+    function alEditarCampoPreventivo() {
+      if (!state.modoEdicion) return;
+      guardarBorradorPreventivo();
+    }
+
+    function construirObjetoActual() {
+      const activo = document.getElementById("activoInput").value.trim().toUpperCase();
+      return {
+        activo,
+        inventario: document.getElementById("equivalenciaInput").value.trim().toUpperCase(),
+        descripcion: document.getElementById("descripcionInput").value.trim(),
+        colonia: document.getElementById("centroCostosInput").value.trim(),
+        subarea: document.getElementById("subareaInput").value.trim() || "General",
+        condicion: document.getElementById("condicionSelect").value,
+        estado: state.estadoInmueble,
+        placa: state.placaEstado,
+        marca: document.getElementById("marcaInput").value.trim(),
+        modelo: document.getElementById("modeloInput").value.trim(),
+        serie: document.getElementById("serieInput").value.trim(),
+        observaciones: document.getElementById("observacionesInput").value.trim(),
+        fotos: state.fotosActuales.filter((f) => f && f.dataUrl),
+        lat: state.gps.lat,
+        lng: state.gps.lng,
+        operador: state.usuario,
+        fecha: new Date().toLocaleString("es-MX")
+      };
+    }
+
+    async function guardarBorradorPreventivo() {
+      const obj = construirObjetoActual();
+      if (!obj.activo) return;
+      state.activoActual = obj.activo;
+      state.borradoresAmarillos[obj.activo] = obj;
+      localStorage.setItem("ft_icssa_activo_abierto", obj.activo);
+      await idbSet("borradoresAmarillos", state.borradoresAmarillos);
+      mostrarSemaforoAmarillo(obj);
+      actualizarContadores();
+    }
+
+    // =========================================================================
+    // FOTOS: CAPTURA, SELLADO VISUAL, EXIF GPS Y NOMENCLATURA 01-11000123-ACT.JPG
+    // =========================================================================
+    function inicializarSlotsFotos() {
+      state.fotosActuales = SLOTS_BASE.map((s) => ({
+        code: s.code,
+        label: s.label,
+        fileName: "",
+        dataUrl: "",
+        lat: null,
+        lng: null
+      }));
+      renderizarSlotsFotos();
+    }
+
+    function agregarSlotExtra() {
+      if (!state.modoEdicion) return;
+      const numVar = state.fotosActuales.filter((f) => f.code.startsWith("VAR")).length + 1;
+      const code = numVar === 1 ? "VAR" : `VA${numVar}`;
+      state.fotosActuales.push({
+        code,
+        label: `${state.fotosActuales.length + 1}. Extra (${code})`,
+        fileName: "",
+        dataUrl: "",
+        lat: null,
+        lng: null
+      });
+      renderizarSlotsFotos();
+    }
+
+    function renderizarSlotsFotos() {
+      const grid = document.getElementById("photoGrid");
+      const tomadas = state.fotosActuales.filter((f) => f.dataUrl).length;
+      const badge = document.getElementById("photoCounterBadge");
+      badge.textContent = `${tomadas} / 4 mín.`;
+      badge.style.color = tomadas >= 4 ? "var(--green)" : "var(--amber)";
+
+      grid.innerHTML = state.fotosActuales.map((slot, idx) => {
+        if (slot.dataUrl) {
+          return `
+            <div class="photo-slot filled">
+              <div class="slot-label">${escapeHtml(slot.label)}</div>
+              <img src="${slot.dataUrl}" alt="${escapeHtml(slot.code)}" onclick="verFotoGrande('${slot.dataUrl}', '${escapeHtml(slot.fileName)}')" />
+              <div class="slot-name">${escapeHtml(slot.fileName)}</div>
+              ${state.modoEdicion ? `<button type="button" class="btn-secondary btn-sm" style="width:100%; margin-top:4px;" onclick="dispararCamara(${idx})">🔄 Retomar</button>` : ""}
+            </div>
+          `;
+        }
+        return `
+          <div class="photo-slot">
+            <div class="slot-label">${escapeHtml(slot.label)}</div>
+            <div style="font-size:1.6rem; opacity:0.5;">📷</div>
+            <button type="button" class="btn-primary btn-sm" style="width:100%;" ${!state.modoEdicion ? "disabled" : ""} onclick="dispararCamara(${idx})">Tomar foto</button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function dispararCamara(slotIdx) {
+      if (!state.modoEdicion) return;
+      const activo = document.getElementById("activoInput").value.trim();
+      if (!activo) {
+        mostrarToast("⚠️ Primero escanea o escribe el Número de Activo");
+        document.getElementById("activoInput").focus();
+        return;
+      }
+      state.slotPendienteIdx = slotIdx;
+      obtenerGPSActual();
+      const input = document.getElementById("cameraInput");
+      input.value = "";
+      input.click();
+    }
+
+    function degToDmsRational(degFloat) {
+      const absDeg = Math.abs(degFloat);
+      const deg = Math.floor(absDeg);
+      const minFloat = (absDeg - deg) * 60;
+      const mins = Math.floor(minFloat);
+      const secs = Math.round((minFloat - mins) * 60 * 100);
+      return [[deg, 1], [mins, 1], [secs, 100]];
+    }
+
+    async function procesarFotoCapturada(event) {
+      const file = event.target.files && event.target.files[0];
+      const idx = state.slotPendienteIdx;
+      if (!file || idx === null) return;
+
+      const activo = document.getElementById("activoInput").value.trim().toUpperCase();
+      const slot = state.fotosActuales[idx];
+      const fileName = `${activo}-${slot.code}.jpg`;
+      const lat = state.gps.lat;
+      const lng = state.gps.lng;
+      const fechaStr = new Date().toLocaleString("es-MX");
+
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const img = new Image();
+        img.onload = async () => {
+          const maxDim = 1600;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+          }
+
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+
+          // Sello visible abajo a la derecha con Activo, Nomenclatura, GPS y Fecha
+          const boxW = Math.min(w * 0.72, 540);
+          const boxH = 88;
+          const pad = 16;
+          const bx = w - boxW - pad;
+          const by = h - boxH - pad;
+
+          ctx.fillStyle = "rgba(15, 23, 42, 0.84)";
+          ctx.fillRect(bx, by, boxW, boxH);
+          ctx.strokeStyle = "#3b82f6";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(bx, by, boxW, boxH);
+
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 20px sans-serif";
+          ctx.fillText(`ACTIVO: ${activo} (${slot.code})`, bx + 12, by + 28);
+
+          ctx.fillStyle = "#4ade80";
+          ctx.font = "bold 17px sans-serif";
+          ctx.fillText(`GPS: ${lat.toFixed(6)}, ${lng.toFixed(6)}`, bx + 12, by + 54);
+
+          ctx.fillStyle = "#cbd5e1";
+          ctx.font = "14px sans-serif";
+          ctx.fillText(`${fechaStr} · ${state.usuario}`, bx + 12, by + 76);
+
+          let jpegDataUrl = canvas.toDataURL("image/jpeg", 0.9);
+
+          // Incrustar metadatos EXIF (Activo + Coordenadas GPS)
+          try {
+            if (window.piexif) {
+              const zeroth = {};
+              const exif = {};
+              const gps = {};
+              const desc = `ACTIVO: ${activo} | VISTA: ${slot.code} | GPS: ${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+              zeroth[piexif.ImageIFD.ImageDescription] = desc;
+              zeroth[piexif.ImageIFD.Software] = "FT ICSSA v2 - Alejandro Basurto";
+              exif[piexif.ExifIFD.UserComment] = "ASCII\0\0\0" + desc;
+
+              gps[piexif.GPSIFD.GPSLatitudeRef] = lat >= 0 ? "N" : "S";
+              gps[piexif.GPSIFD.GPSLatitude] = degToDmsRational(lat);
+              gps[piexif.GPSIFD.GPSLongitudeRef] = lng >= 0 ? "E" : "W";
+              gps[piexif.GPSIFD.GPSLongitude] = degToDmsRational(lng);
+
+              const exifBytes = piexif.dump({ "0th": zeroth, "Exif": exif, "GPS": gps });
+              jpegDataUrl = piexif.insert(exifBytes, jpegDataUrl);
+            }
+          } catch (ex) {
+            console.warn("EXIF warning:", ex);
+          }
+
+          state.fotosActuales[idx] = {
+            ...slot,
+            fileName,
+            dataUrl: jpegDataUrl,
+            lat,
+            lng
+          };
+
+          renderizarSlotsFotos();
+          await guardarBorradorPreventivo();
+          mostrarToast(`📸 ${fileName} sellada y guardada en borrador`);
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // =========================================================================
+    // GUARDADO FINAL EN VERDE, SINCRONIZACIÓN Y LIMPIEZA DEL ÁREA DE TRABAJO
+    // =========================================================================
+    async function guardarYFijarActivo() {
+      if (!state.modoEdicion) return;
+      const obj = construirObjetoActual();
+
+      if (!obj.activo) {
+        mostrarToast("⚠️ Ingresa o escanea el Número de Activo");
+        return;
+      }
+      if (obj.fotos.length < 4) {
+        mostrarToast(`⚠️ Faltan fotos: llevas ${obj.fotos.length} y el mínimo es 4`);
+        return;
+      }
+
+      // 1. Fijar en estado VERDE en local (IndexedDB)
+      state.registrosVerdes[obj.activo] = obj;
+      delete state.borradoresAmarillos[obj.activo];
+      localStorage.removeItem("ft_icssa_activo_abierto");
+
+      await idbSet("registrosVerdes", state.registrosVerdes);
+      await idbSet("borradoresAmarillos", state.borradoresAmarillos);
+
+      // 2. Intentar sincronizar en línea con Supabase (o dejar en cola si no hay señal)
+      await enviarRegistroASupabase(obj);
+
+      // 3. Actualizar mapa y contadores
+      renderizarPinesMapa();
+      actualizarContadores();
+
+      mostrarToast(`🟢 Activo ${obj.activo} guardado (${obj.fotos.length} fotos)`);
+
+      // 4. Limpiar área de trabajo para el siguiente inmueble (conservando la colonia actual)
+      limpiarAreaTrabajoDespuesDeGuardar();
+    }
+
+    function limpiarAreaTrabajoDespuesDeGuardar() {
+      const coloniaActual = document.getElementById("centroCostosInput").value;
+      state.activoActual = "";
+      state.modoEdicion = true;
+      state.escaneado = false;
+
+      document.getElementById("searchInput").value = "";
+      document.getElementById("activoInput").value = "";
+      document.getElementById("equivalenciaInput").value = "";
+      document.getElementById("descripcionInput").value = "";
+      document.getElementById("centroCostosInput").value = coloniaActual;
+      document.getElementById("subareaInput").value = "";
+      document.getElementById("condicionSelect").value = "Bueno";
+      seleccionarEstado("Habitada", true);
+      seleccionarPlaca("Legible", true);
+      document.getElementById("placaAutoHint").textContent = "";
+      document.getElementById("marcaInput").value = "";
+      document.getElementById("modeloInput").value = "";
+      document.getElementById("serieInput").value = "";
+      document.getElementById("observacionesInput").value = "";
+      document.getElementById("datosAdicionalesBox").classList.add("hidden");
+      document.getElementById("semaforoBanner").classList.add("hidden");
+      inicializarSlotsFotos();
+      actualizarSubcarpeta();
+      bloquearFormulario(false);
+    }
+
+    function nuevoActivoLimpio() {
+      limpiarAreaTrabajoDespuesDeGuardar();
+      mostrarToast("Área de trabajo limpia para nuevo activo");
+    }
+
+    // =========================================================================
+    // BORRADORES AMARILLOS (MODAL PARA RETOMAR)
+    // =========================================================================
+    function verBorradoresModal() {
+      const lista = document.getElementById("listaBorradores");
+      const keys = Object.keys(state.borradoresAmarillos);
+      if (keys.length === 0) {
+        lista.innerHTML = `<p style="font-size:0.85rem; color:var(--text-muted);">No hay borradores pendientes en amarillo.</p>`;
+      } else {
+        lista.innerHTML = keys.map((k) => {
+          const b = state.borradoresAmarillos[k];
+          return `
+            <div class="result-item" style="border:1px solid var(--amber); border-radius:10px; margin-bottom:8px;">
+              <div class="result-codes">
+                <span class="tag-97">🟡 ${escapeHtml(b.activo)}</span>
+                <span style="font-size:0.76rem; color:var(--text-muted);">${b.fotos.length} fotos · ${escapeHtml(b.subarea)}</span>
+              </div>
+              <div style="font-size:0.82rem;">${escapeHtml(b.descripcion || "Sin descripción")}</div>
+              <div style="display:flex; gap:6px; margin-top:6px;">
+                <button class="btn-amber btn-sm" onclick="retomarBorrador('${escapeHtml(k)}')">Continuar captura</button>
+                <button class="btn-red btn-sm" onclick="descartarBorrador('${escapeHtml(k)}')">Eliminar</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+      document.getElementById("borradoresModal").classList.remove("hidden");
+    }
+
+    function retomarBorrador(activoKey) {
+      cerrarModal("borradoresModal");
+      cargarBorradorAmarillo(activoKey);
+    }
+
+    function cargarBorradorAmarillo(activoKey) {
+      const bor = state.borradoresAmarillos[activoKey];
+      if (!bor) return;
+      state.activoActual = activoKey;
+      state.modoEdicion = true;
+      rellenarCamposDesdeRegistro(bor);
+      mostrarSemaforoAmarillo(bor);
+      bloquearFormulario(false);
+    }
+
+    async function descartarBorrador(activoKey) {
+      delete state.borradoresAmarillos[activoKey];
+      await idbSet("borradoresAmarillos", state.borradoresAmarillos);
+      actualizarContadores();
+      verBorradoresModal();
+      if (state.activoActual === activoKey) {
+        limpiarAreaTrabajoDespuesDeGuardar();
+      }
+    }
+
+    // =========================================================================
+    // MAPA EN VIVO (LEAFLET + ENLACE DIRECTO GOOGLE MAPS)
+    // =========================================================================
+    function inicializarMapa() {
+      map = L.map("mapContainer").setView([state.gps.lat, state.gps.lng], 15);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "© OpenStreetMap · FT ICSSA v2"
+      }).addTo(map);
+      markersLayer = L.layerGroup().addTo(map);
+      renderizarPinesMapa();
+    }
+
+    function obtenerGPSActual() {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          state.gps = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            valido: true
+          };
+          document.getElementById("gpsCoordsText").textContent =
+            `GPS actual: ${state.gps.lat.toFixed(6)}, ${state.gps.lng.toFixed(6)} (precisión ±${Math.round(pos.coords.accuracy)}m)`;
+          document.getElementById("gmapsExternalLink").href =
+            `https://www.google.com/maps?q=${state.gps.lat},${state.gps.lng}`;
+
+          if (map) {
+            if (userMarker) userMarker.remove();
+            userMarker = L.circleMarker([state.gps.lat, state.gps.lng], {
+              radius: 8,
+              color: "#3b82f6",
+              fillColor: "#60a5fa",
+              fillOpacity: 0.9
+            }).addTo(map).bindPopup(`📍 Tu ubicación (${state.usuario})`);
+          }
+        },
+        () => {
+          document.getElementById("gpsCoordsText").textContent =
+            `GPS referencia: ${state.gps.lat.toFixed(6)}, ${state.gps.lng.toFixed(6)} (activa ubicación en dispositivo)`;
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    function centrarEnMiUbicacion() {
+      obtenerGPSActual();
+      if (map) map.setView([state.gps.lat, state.gps.lng], 17);
+    }
+
+    function renderizarPinesMapa() {
+      if (!markersLayer) return;
+      markersLayer.clearLayers();
+      Object.values(state.registrosVerdes).forEach((reg) => {
+        if (!reg.lat || !reg.lng) return;
+        const color = reg.estado === "Habitada" ? "#10b981" : "#ef4444";
+        const marker = L.circleMarker([reg.lat, reg.lng], {
+          radius: 9,
+          color: "#ffffff",
+          weight: 2,
+          fillColor: color,
+          fillOpacity: 0.95
+        });
+        const thumb = reg.fotos && reg.fotos[0] && reg.fotos[0].dataUrl
+          ? `<br><img src="${reg.fotos[0].dataUrl}" style="width:120px;border-radius:6px;margin-top:4px;" />`
+          : "";
+        marker.bindPopup(`
+          <strong>🟢 ${escapeHtml(reg.activo)}</strong><br>
+          ${escapeHtml(reg.subarea || "")} · <strong>${escapeHtml(reg.estado)}</strong> (${escapeHtml(reg.condicion || "Bueno")})<br>
+          <small>Por: ${escapeHtml(reg.operador || "")}</small>${thumb}
+        `);
+        marker.addTo(markersLayer);
+      });
+    }
+
+    // =========================================================================
+    // IMPORTAR EXCEL BASE, EXPORTAR EXCEL Y RESPALDO ZIP CON SUBCARPETAS
+    // =========================================================================
+    function importarExcelBase(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const data = new Uint8Array(e.target.result);
+        const wb = XLSX.read(data, { type: "array" });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+
+        const parsed = rows.map((r) => {
+          const keys = Object.keys(r);
+          const findVal = (patterns) => {
+            const k = keys.find((key) => patterns.some((p) => key.toLowerCase().includes(p)));
+            return k ? String(r[k]).trim() : "";
+          };
+          return {
+            activo: findVal(["activo", "numero_activo", "no_activo", "etiqueta"]),
+            inventario: findVal(["inventario", "97", "anterior", "codigo"]),
+            descripcion: findVal(["descripcion", "descripción", "bien", "concepto", "nombre"]),
+            colonia: findVal(["colonia", "area", "área", "centro", "ubicacion", "ubicación", "zona"])
+          };
+        }).filter((item) => item.activo || item.inventario || item.descripcion);
+
+        state.baseActivos = parsed;
+        await idbSet("baseActivos", parsed);
+        actualizarContadores();
+        cerrarModal("configModal");
+        mostrarToast(`✅ Base cargada: ${parsed.length} registros`);
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function exportarExcel() {
+      const registros = Object.values(state.registrosVerdes);
+      if (registros.length === 0) {
+        mostrarToast("Aún no hay activos guardados en verde para exportar");
+        return;
+      }
+      const filas = registros.map((r) => ({
+        Activo: r.activo,
+        Inventario_97: r.inventario,
+        Descripcion: r.descripcion,
+        Colonia_Area: r.colonia,
+        Subarea_Carpeta: r.subarea,
+        Condicion: r.condicion,
+        Estado: r.estado,
+        Placa: r.placa,
+        Marca: r.marca,
+        Modelo: r.modelo,
+        Serie: r.serie,
+        Observaciones: r.observaciones,
+        Latitud: r.lat,
+        Longitud: r.lng,
+        Fotos_Tomadas: (r.fotos || []).length,
+        Operador: r.operador,
+        Fecha: r.fecha
+      }));
+      const ws = XLSX.utils.json_to_sheet(filas);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Levantamiento_ICSSA");
+      XLSX.writeFile(wb, `FT_ICSSA_v2_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    }
+
+    async function descargarZipRespaldo() {
+      const registros = Object.values(state.registrosVerdes);
+      if (registros.length === 0) {
+        mostrarToast("Aún no hay fotos guardadas en verde para respaldar");
+        return;
+      }
+      mostrarToast("📦 Generando archivo ZIP con subcarpetas...");
+      const zip = new JSZip();
+
+      registros.forEach((reg) => {
+        const carpeta = (reg.subarea || "General").replace(/[\\/:*?"<>|]/g, "_");
+        const folder = zip.folder(carpeta);
+        (reg.fotos || []).forEach((f) => {
+          if (f && f.dataUrl && f.fileName) {
+            const b64 = f.dataUrl.split(",")[1];
+            folder.file(f.fileName, b64, { base64: true });
+          }
+        });
+      });
+
+      const blob = await zip.generateAsync({ type: "blob" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Respaldo_FT_ICSSA_${new Date().toISOString().slice(0, 10)}.zip`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // =========================================================================
+    // SINCRONIZACIÓN CON SUPABASE (SEMÁFORO VERDE COMPARTIDO ENTRE COMPAÑEROS)
+    // =========================================================================
+    function abrirConfigModal() {
+      document.getElementById("supaUrlInput").value = state.supaUrl;
+      document.getElementById("supaKeyInput").value = state.supaKey;
+      document.getElementById("configModal").classList.remove("hidden");
+    }
+
+    function guardarConfigNube() {
+      state.supaUrl = document.getElementById("supaUrlInput").value.trim().replace(/\/$/, "");
+      state.supaKey = document.getElementById("supaKeyInput").value.trim();
+      localStorage.setItem("ft_icssa_supa_url", state.supaUrl);
+      localStorage.setItem("ft_icssa_supa_key", state.supaKey);
+      cerrarModal("configModal");
+      if (state.supaUrl && state.supaKey) {
+        sincronizarDesdeSupabase();
+        mostrarToast("☁️ Configuración de nube guardada");
+      }
+    }
+
+    async function enviarRegistroASupabase(reg) {
+      if (!state.supaUrl || !state.supaKey || !navigator.onLine) return;
+      try {
+        await fetch(`${state.supaUrl}/rest/v1/activos_levantados`, {
+          method: "POST",
+          headers: {
+            "apikey": state.supaKey,
+            "Authorization": `Bearer ${state.supaKey}`,
+            "Content-Type": "application/json",
+            "Prefer": "resolution=merge-duplicates"
+          },
+          body: JSON.stringify({
+            activo: reg.activo,
+            inventario: reg.inventario,
+            descripcion: reg.descripcion,
+            colonia: reg.colonia,
+            subarea: reg.subarea,
+            condicion: reg.condicion,
+            estado: reg.estado,
+            placa: reg.placa,
+            marca: reg.marca,
+            modelo: reg.modelo,
+            serie: reg.serie,
+            observaciones: reg.observaciones,
+            lat: reg.lat,
+            lng: reg.lng,
+            operador: reg.operador,
+            fecha: reg.fecha,
+            fotos: reg.fotos
+          })
+        });
+      } catch (e) {
+        console.warn("Sincronización diferida (sin señal):", e);
+      }
+    }
+
+    async function sincronizarDesdeSupabase() {
+      if (!state.supaUrl || !state.supaKey || !navigator.onLine) return;
+      try {
+        const resp = await fetch(`${state.supaUrl}/rest/v1/activos_levantados?select=*`, {
+          headers: {
+            "apikey": state.supaKey,
+            "Authorization": `Bearer ${state.supaKey}`
+          }
+        });
+        if (!resp.ok) return;
+        const rows = await resp.json();
+        if (Array.isArray(rows)) {
+          rows.forEach((r) => {
+            if (r.activo) state.registrosVerdes[r.activo] = r;
+          });
+          await idbSet("registrosVerdes", state.registrosVerdes);
+          actualizarContadores();
+          renderizarPinesMapa();
+        }
+      } catch (e) {
+        console.warn("Error leyendo nube:", e);
+      }
+    }
+
+    async function sincronizarColaPendiente() {
+      for (const reg of Object.values(state.registrosVerdes)) {
+        await enviarRegistroASupabase(reg);
+      }
+      await sincronizarDesdeSupabase();
+    }
+
+    // =========================================================================
+    // UTILIDADES UI
+    // =========================================================================
+    function actualizarContadores() {
+      document.getElementById("statBase").textContent = state.baseActivos.length;
+      document.getElementById("statVerdes").textContent = Object.keys(state.registrosVerdes).length;
+      document.getElementById("statAmarillos").textContent = Object.keys(state.borradoresAmarillos).length;
+    }
+
+    function verFotoGrande(src, title) {
+      document.getElementById("viewerImg").src = src;
+      document.getElementById("viewerTitle").textContent = title || "Vista previa";
+      document.getElementById("photoViewerModal").classList.remove("hidden");
+    }
+
+    function cerrarModal(id) {
+      document.getElementById(id).classList.add("hidden");
+    }
+
+    function mostrarToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.remove("hidden");
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.add("hidden"), 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    // Auto-restaurar tema y sesión activa
+    (function init() {
+      const savedTheme = localStorage.getItem("ft_icssa_theme");
+      if (savedTheme) document.documentElement.setAttribute("data-theme", savedTheme);
+
+      const savedSession = localStorage.getItem("ft_icssa_session");
+      if (savedSession) {
+        try {
+          const s = JSON.parse(savedSession);
+          if (s && s.usuario) {
+            state.usuario = s.usuario;
+            state.esSupervisor = !!s.esSupervisor;
+            entrarApp();
+          }
+        } catch (e) {}
+      }
+    })();
   </script>
 </body>
 </html>
