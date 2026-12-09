@@ -6,16 +6,11 @@
   <meta name="theme-color" content="#0f172a" />
   <title>FT ICSSA v2 · Control y Levantamiento de Activos</title>
   <link rel="manifest" href="manifest.json" />
-  <!-- Leaflet para mapa interactivo en vivo -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <!-- SheetJS para importar/exportar Excel (.xlsx) -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <!-- JSZip para respaldo masivo en ZIP con subcarpetas -->
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-  <!-- piexifjs para metadatos EXIF reales en JPG -->
   <script src="https://cdn.jsdelivr.net/npm/piexifjs@1.0.6/piexif.min.js"></script>
-  <!-- html5-qrcode para escaneo de códigos de barras y QR -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
   <style>
@@ -65,7 +60,6 @@
     }
     .hidden { display: none !important; }
 
-    /* Login Overlay */
     .login-screen {
       min-height: 100vh;
       display: flex;
@@ -94,7 +88,6 @@
       letter-spacing: 0.5px;
     }
 
-    /* Header */
     header {
       position: sticky;
       top: 0;
@@ -120,7 +113,6 @@
     .pill.online { border-color: var(--green); color: var(--green); }
     .pill.offline { border-color: var(--amber); color: var(--amber); }
 
-    /* Container & Cards */
     .container { max-width: 820px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 14px; }
     .card {
       background: var(--surface);
@@ -144,7 +136,6 @@
       color: var(--primary);
     }
 
-    /* Form Controls */
     label { display: block; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); margin-bottom: 4px; }
     input[type="text"], input[type="password"], select, textarea {
       width: 100%;
@@ -162,7 +153,6 @@
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     @media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
 
-    /* Buttons */
     button {
       border: none;
       border-radius: 10px;
@@ -185,7 +175,6 @@
     .btn-red { background: var(--red); color: #fff; }
     .btn-sm { padding: 6px 10px; font-size: 0.8rem; border-radius: 8px; }
 
-    /* Chip buttons for quick inmueble type */
     .chip-group { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
     .chip {
       background: var(--surface-2);
@@ -198,7 +187,6 @@
     }
     .chip:hover { border-color: var(--primary); }
 
-    /* Search Results Box */
     .search-results {
       margin-top: 10px;
       max-height: 270px;
@@ -222,7 +210,6 @@
     .tag-97 { background: rgba(245, 158, 11, 0.18); color: #fbbf24; padding: 2px 7px; border-radius: 6px; }
     .tag-taken { background: var(--green-bg); color: var(--green); padding: 2px 7px; border-radius: 6px; }
 
-    /* Traffic Light / Semáforo Banner */
     .semaforo-box {
       margin-top: 10px;
       border-radius: 12px;
@@ -250,7 +237,6 @@
       cursor: pointer;
     }
 
-    /* Big Status Buttons (Habitada / Deshabitada) */
     .estado-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
     .estado-btn {
       padding: 14px 10px;
@@ -272,7 +258,6 @@
       color: var(--red);
     }
 
-    /* Placa Toggle */
     .placa-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .placa-opt {
       flex: 1;
@@ -285,7 +270,6 @@
     }
     .placa-opt.selected { border-color: var(--primary); background: rgba(59, 130, 246, 0.16); color: #60a5fa; }
 
-    /* Photo Slots */
     .photo-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
@@ -316,7 +300,6 @@
     .slot-label { font-size: 0.74rem; font-weight: 800; color: var(--text-muted); margin-bottom: 4px; }
     .slot-name { font-size: 0.68rem; color: var(--green); word-break: break-all; font-weight: 700; }
 
-    /* Map */
     #mapContainer {
       height: 290px;
       width: 100%;
@@ -325,7 +308,6 @@
       z-index: 1;
     }
 
-    /* Scanner Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -347,7 +329,6 @@
       overflow-y: auto;
     }
 
-    /* Footer Credit */
     footer {
       text-align: center;
       font-size: 0.78rem;
@@ -374,7 +355,6 @@
 </head>
 <body>
 
-  <!-- PANTALLA DE ACCESO -->
   <section id="loginScreen" class="login-screen">
     <div class="login-card">
       <span class="brand-badge">ICSSA · CAMPO</span>
@@ -413,7 +393,6 @@
     </div>
   </section>
 
-  <!-- APLICACIÓN PRINCIPAL -->
   <div id="appShell" class="hidden">
     <header>
       <div class="header-title">
@@ -430,7 +409,6 @@
 
     <main class="container">
 
-      <!-- BARRA RÁPIDA DE CONTADORES Y BORRADORES AMARILLOS -->
       <section class="card" style="padding:10px 14px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div style="font-size:0.82rem; font-weight:700;">
@@ -446,7 +424,6 @@
         </div>
       </section>
 
-      <!-- PASO 1: ESCÁNER, BUSCADOR Y SEMÁFORO DE ESTADO -->
       <section class="card">
         <div class="step-header">
           <span class="step-title">Paso 1 · Identificar Activo</span>
@@ -462,10 +439,8 @@
           <button class="btn-secondary btn-sm" onclick="generarCodigoSNA()">Asignar SNA (Sin número)</button>
         </div>
 
-        <!-- Recuadro de coincidencias múltiples -->
         <div id="searchResultsBox" class="search-results hidden"></div>
 
-        <!-- Ficha del activo seleccionado -->
         <div id="fichaActivoBox" style="margin-top:12px; padding:10px; border-radius:10px; background:var(--bg); border:1px solid var(--border);">
           <div class="grid-2">
             <div>
@@ -483,11 +458,9 @@
           </div>
         </div>
 
-        <!-- SEMÁFORO (VERDE = YA TOMADO EN LÍNEA | AMARILLO = BORRADOR PREVENTIVO) -->
         <div id="semaforoBanner" class="semaforo-box hidden"></div>
       </section>
 
-      <!-- PASO 2: CENTRO DE COSTOS / ÁREA, SUBÁREA (CARPETA) Y CONDICIÓN FÍSICA -->
       <section class="card" id="paso2Card">
         <div class="step-header">
           <span class="step-title">Paso 2 · Ubicación y Condición</span>
@@ -533,7 +506,6 @@
         </div>
       </section>
 
-      <!-- PASO 3: ESTADO (HABITADA / DESHABITADA), DATOS ADICIONALES, PLACA Y OBSERVACIONES -->
       <section class="card" id="paso3Card">
         <div class="step-header">
           <span class="step-title">Paso 3 · Estado, Placa y Observaciones</span>
@@ -550,7 +522,6 @@
           </button>
         </div>
 
-        <!-- Botón Ingresar datos adicionales justo después de Habitada / Deshabitada -->
         <div style="margin-bottom:10px;">
           <button type="button" class="btn-secondary btn-sm" style="width:100%;" onclick="toggleDatosAdicionales()">
             ➕ Ingresar datos adicionales (Marca, Modelo, Serie)
@@ -573,7 +544,6 @@
           </div>
         </div>
 
-        <!-- Placa legible (Legible por default si fue escaneado; Sin placa si no) -->
         <div style="margin-bottom:10px;">
           <label>Placa de Activo Fijo <span id="placaAutoHint" style="color:var(--primary);"></span></label>
           <div class="placa-row">
@@ -586,28 +556,26 @@
           </div>
         </div>
 
-        <!-- Observaciones antes de las fotos -->
         <div>
           <label for="observacionesInput">Observaciones de Campo</label>
           <textarea id="observacionesInput" rows="2" placeholder="Ej. Casa habitada en buen estado, vandalizada, puerta cerrada, etc." oninput="alEditarCampoPreventivo()"></textarea>
         </div>
       </section>
 
-      <!-- PASO 4: FOTOS (MÍNIMO 4) CON SELLO, EXIF Y NOMENCLATURA ACTIVO-CODIGO.JPG -->
       <section class="card" id="paso4Card">
         <div class="step-header">
-          <span class="step-title">Paso 4 · Fotos Selladas (Mínimo 4)</span>
+          <span class="step-title">Paso 4 · Fotos Selladas (10 Vistas · Mínimo 4)</span>
           <span id="photoCounterBadge" class="pill">0 / 4 mín.</span>
         </div>
 
         <p style="margin:0 0 8px; font-size:0.78rem; color:var(--text-muted);">
-          Cada foto se sella con <strong>ACTIVO</strong>, nomenclatura (ej. <code>01-11000123-ACT.jpg</code>) y <strong>GPS en EXIF</strong>.
+          Orden de recorrido: <strong>ACT → FTE → DER → IZQ → OTR → POS</strong> y relleno (<strong>LIB, VAR, DET, PAN</strong>). Cada foto se sella con <strong>ACTIVO</strong>, código y <strong>GPS en EXIF</strong>.
         </p>
 
         <div id="photoGrid" class="photo-grid"></div>
 
         <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn-secondary btn-sm" onclick="agregarSlotExtra()">+ Agregar foto extra (VAR)</button>
+          <button type="button" class="btn-secondary btn-sm" onclick="agregarSlotExtra()">+ Agregar foto extra</button>
           <button type="button" class="btn-secondary btn-sm" onclick="obtenerGPSActual()">📍 Actualizar GPS ahora</button>
         </div>
 
@@ -620,7 +588,6 @@
         </div>
       </section>
 
-      <!-- MAPA EN VIVO (GOOGLE MAPS / SATÉLITE + PINES DE TODOS LOS OPERADORES) -->
       <section class="card">
         <div class="step-header">
           <span class="step-title">Mapa en Vivo · Avance de Equipo</span>
@@ -644,7 +611,6 @@
     </footer>
   </div>
 
-  <!-- MODAL ESCÁNER -->
   <div id="scannerModal" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="step-header">
@@ -658,7 +624,6 @@
     </div>
   </div>
 
-  <!-- MODAL BORRADORES PREVENTIVOS (AMARILLO) -->
   <div id="borradoresModal" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="step-header">
@@ -672,7 +637,6 @@
     </div>
   </div>
 
-  <!-- MODAL CONFIGURACIÓN BASE EXCEL Y SUPABASE -->
   <div id="configModal" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="step-header">
@@ -699,7 +663,6 @@
     </div>
   </div>
 
-  <!-- MODAL VISOR DE FOTO -->
   <div id="photoViewerModal" class="modal-backdrop hidden" onclick="cerrarModal('photoViewerModal')">
     <div class="modal-card" onclick="event.stopPropagation()">
       <div class="step-header">
@@ -713,34 +676,35 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>
-    // =========================================================================
-    // ESTADO GLOBAL Y ALMACENAMIENTO INDEXEDDB + LOCALSTORAGE
-    // =========================================================================
     const DB_NAME = "FT_ICSSA_V2_DB";
     const DB_VERSION = 1;
     let idb = null;
 
     const SLOTS_BASE = [
-      { code: "ACT", label: "1. Placa / Activo (ACT)" },
+      { code: "ACT", label: "1. Activo (ACT)" },
       { code: "FTE", label: "2. Frente (FTE)" },
-      { code: "DER", label: "3. Lado Derecho (DER)" },
-      { code: "IZQ", label: "4. Lado Izquierdo (IZQ)" },
-      { code: "POS", label: "5. Posterior (POS)" },
-      { code: "PAN", label: "6. Panorámica (PAN)" }
+      { code: "DER", label: "3. Derecho (DER)" },
+      { code: "IZQ", label: "4. Izquierdo (IZQ)" },
+      { code: "OTR", label: "5. Otra / Extra (OTR)" },
+      { code: "POS", label: "6. Posterior (POS)" },
+      { code: "LIB", label: "7. Libre / Relleno (LIB)" },
+      { code: "VAR", label: "8. Varios / Relleno (VAR)" },
+      { code: "DET", label: "9. Detalle / Relleno (DET)" },
+      { code: "PAN", label: "10. Panorámica / Relleno (PAN)" }
     ];
 
     let state = {
       usuario: null,
       esSupervisor: false,
-      baseActivos: [],          // Catálogo importado de Excel
-      registrosVerdes: {},      // { "01-11000123": { ...datos, fotos: [...] } }
-      borradoresAmarillos: {},  // { "01-11000123": { ...datos, fotos: [...] } }
+      baseActivos: [],
+      registrosVerdes: {},
+      borradoresAmarillos: {},
       activoActual: "",
-      modoEdicion: false,       // False si está bloqueado en verde hasta pulsar "Editar"
+      modoEdicion: false,
       escaneado: false,
       estadoInmueble: "Habitada",
       placaEstado: "Legible",
-      fotosActuales: [],        // [{ code, label, fileName, dataUrl, lat, lng }]
+      fotosActuales: [],
       slotPendienteIdx: null,
       gps: { lat: 30.373224, lng: -109.559525, valido: false },
       snaConsecutivo: 1,
@@ -753,9 +717,6 @@
     let userMarker = null;
     let html5QrScanner = null;
 
-    // =========================================================================
-    // INDEXEDDB PARA GUARDADO PREVENTIVO ROBUSTO (SIN PERDER FOTOS AL CERRAR)
-    // =========================================================================
     function abrirIDB() {
       return new Promise((resolve, reject) => {
         const req = indexedDB.open(DB_NAME, DB_VERSION);
@@ -790,9 +751,6 @@
       });
     }
 
-    // =========================================================================
-    // LOGIN Y SESIÓN
-    // =========================================================================
     function iniciarSesion() {
       const user = document.getElementById("loginUser").value;
       const pass = document.getElementById("loginPass").value.trim();
@@ -837,7 +795,6 @@
       if (Array.isArray(savedBase) && savedBase.length > 0) {
         state.baseActivos = savedBase;
       } else {
-        // Registros de ejemplo iniciales mientras cargas tu Excel completo
         state.baseActivos = [
           { activo: "01-11000123", inventario: "9700123", descripcion: "CASA HABITACION TIPO A - COMEDOR Y SALA", colonia: "Colonia La Caridad" },
           { activo: "01-11000644", inventario: "9700644", descripcion: "CASA HABITACION BLOQUE NORTE", colonia: "Colonia El Globo" },
@@ -854,7 +811,6 @@
       actualizarContadores();
       actualizarEstadoRed();
 
-      // Restaurar último borrador abierto si la app se cerró inesperadamente
       const ultimoActivoAbierto = localStorage.getItem("ft_icssa_activo_abierto");
       if (ultimoActivoAbierto && state.borradoresAmarillos[ultimoActivoAbierto]) {
         cargarBorradorAmarillo(ultimoActivoAbierto);
@@ -887,9 +843,6 @@
     window.addEventListener("online", actualizarEstadoRed);
     window.addEventListener("offline", actualizarEstadoRed);
 
-    // =========================================================================
-    // BUSCADOR MULTI-CAMPO CON EQUIVALENCIA 97 <-> 01-1100
-    // =========================================================================
     function normalizarCodigo(val) {
       return String(val || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
     }
@@ -907,21 +860,13 @@
       return Array.from(set).filter(Boolean);
     }
 
-    function filtrarBuscador() {
-      const qRaw = document.getElementById("searchInput").value.trim();
-      const box = document.getElementById("searchResultsBox");
-      if (!qRaw) {
-        box.classList.add("hidden");
-        box.innerHTML = "";
-        return;
-      }
-
+    function buscarCoincidencias(qRaw) {
       const qLower = qRaw.toLowerCase();
       const qLimpio = normalizarCodigo(qRaw);
       const variantes = expandirVariantesCodigo(qLimpio);
       const palabras = qLower.split(/\s+/).filter(Boolean);
 
-      const coincidencias = state.baseActivos.filter((item) => {
+      return state.baseActivos.filter((item) => {
         const act = String(item.activo || "");
         const inv = String(item.inventario || "");
         const desc = String(item.descripcion || "");
@@ -934,9 +879,14 @@
         const matchTexto = palabras.every((p) => textoTotal.includes(p));
         return matchCodigo || matchTexto;
       }).slice(0, 35);
+    }
+
+    function renderizarCoincidencias(coincidencias, qRaw) {
+      const box = document.getElementById("searchResultsBox");
+      const qLimpio = normalizarCodigo(qRaw);
 
       if (coincidencias.length === 0) {
-        box.innerHTML = `<div class="result-item"><span style="font-size:0.82rem; color:var(--text-muted);">Sin coincidencias en base para "<strong>${escapeHtml(qRaw)}</strong>". Puedes ingresarlo manualmente abajo.</span></div>`;
+        box.innerHTML = `<div class="result-item"><span style="font-size:0.82rem; color:var(--text-muted);">No apareció en la base cargada para "<strong>${escapeHtml(qRaw)}</strong>". Quedó marcado en la ficha para captura o revisión.</span></div>`;
         box.classList.remove("hidden");
         return;
       }
@@ -967,11 +917,49 @@
       box.classList.remove("hidden");
     }
 
-    function buscarDirecto() {
-      filtrarBuscador();
+    function filtrarBuscador() {
+      const qRaw = document.getElementById("searchInput").value.trim();
       const box = document.getElementById("searchResultsBox");
-      if (box._items && box._items.length === 1) {
-        seleccionarDeBuscador(0);
+      if (!qRaw) {
+        box.classList.add("hidden");
+        box.innerHTML = "";
+        return;
+      }
+      const coincidencias = buscarCoincidencias(qRaw);
+      renderizarCoincidencias(coincidencias, qRaw);
+    }
+
+    function buscarDirecto() {
+      const qRaw = document.getElementById("searchInput").value.trim();
+      if (!qRaw) {
+        mostrarToast("⚠️ Escribe un activo, código 97 o palabra para buscar");
+        document.getElementById("searchInput").focus();
+        return;
+      }
+
+      const coincidencias = buscarCoincidencias(qRaw);
+      renderizarCoincidencias(coincidencias, qRaw);
+
+      if (coincidencias.length >= 1) {
+        const primero = coincidencias[0];
+        cargarActivoEnFormulario({
+          activo: primero.activo || primero.inventario || qRaw.toUpperCase(),
+          inventario: primero.inventario || "",
+          descripcion: primero.descripcion || "",
+          colonia: primero.colonia || "",
+          escaneado: false
+        });
+        mostrarToast(`✅ Marcado: ${primero.activo || qRaw.toUpperCase()}`);
+      } else {
+        const upper = qRaw.toUpperCase();
+        cargarActivoEnFormulario({
+          activo: upper,
+          inventario: upper.startsWith("97") ? upper : "",
+          descripcion: "",
+          colonia: "",
+          escaneado: false
+        });
+        mostrarToast(`ℹ️ Marcado como ${upper} (no estaba en base)`);
       }
     }
 
@@ -992,9 +980,6 @@
       });
     }
 
-    // =========================================================================
-    // ESCÁNER DE CÓDIGO DE BARRAS / QR
-    // =========================================================================
     function abrirEscaner() {
       document.getElementById("scannerModal").classList.remove("hidden");
       html5QrScanner = new Html5Qrcode("reader");
@@ -1067,15 +1052,11 @@
       seleccionarPlaca("Sin placa");
     }
 
-    // =========================================================================
-    // CARGA DE ACTIVO, SEMÁFORO VERDE/AMARILLO Y BLOQUEO DE EDICIÓN
-    // =========================================================================
     function cargarActivoEnFormulario({ activo, inventario, descripcion, colonia, escaneado }) {
       const actKey = String(activo || "").trim().toUpperCase();
       state.activoActual = actKey;
       state.escaneado = !!escaneado;
 
-      // 1. Verificar si YA ESTÁ TOMADO (SEMÁFORO VERDE)
       if (state.registrosVerdes[actKey]) {
         const reg = state.registrosVerdes[actKey];
         state.modoEdicion = false;
@@ -1085,7 +1066,6 @@
         return;
       }
 
-      // 2. Verificar si existe BORRADOR PREVENTIVO (SEMÁFORO AMARILLO)
       if (state.borradoresAmarillos[actKey]) {
         const bor = state.borradoresAmarillos[actKey];
         state.modoEdicion = true;
@@ -1095,7 +1075,6 @@
         return;
       }
 
-      // 3. Activo nuevo limpio con valores por defecto
       state.modoEdicion = true;
       document.getElementById("activoInput").value = actKey;
       document.getElementById("equivalenciaInput").value = inventario || "";
@@ -1103,7 +1082,7 @@
       if (colonia) document.getElementById("centroCostosInput").value = colonia;
       document.getElementById("condicionSelect").value = "Bueno";
       seleccionarEstado("Habitada", true);
-      seleccionarPlaca(escaneado ? "Legible" : "Legible", true);
+      seleccionarPlaca("Legible", true);
       document.getElementById("placaAutoHint").textContent = escaneado ? "(Auto por escáner)" : "";
       document.getElementById("marcaInput").value = "";
       document.getElementById("modeloInput").value = "";
@@ -1204,9 +1183,6 @@
       document.getElementById("btnGuardarActivo").style.opacity = bloquear ? "0.5" : "1";
     }
 
-    // =========================================================================
-    // CONTROLES DE PASO 2 Y PASO 3
-    // =========================================================================
     function prefijarSubarea(prefijo) {
       const input = document.getElementById("subareaInput");
       if (input.disabled) return;
@@ -1243,9 +1219,6 @@
       if (!silencioso) alEditarCampoPreventivo();
     }
 
-    // =========================================================================
-    // GUARDADO PREVENTIVO EN AMARILLO (AUTO-RESPALDO ANTE CIERRES)
-    // =========================================================================
     function alEditarCampoPreventivo() {
       if (!state.modoEdicion) return;
       guardarBorradorPreventivo();
@@ -1285,9 +1258,6 @@
       actualizarContadores();
     }
 
-    // =========================================================================
-    // FOTOS: CAPTURA, SELLADO VISUAL, EXIF GPS Y NOMENCLATURA 01-11000123-ACT.JPG
-    // =========================================================================
     function inicializarSlotsFotos() {
       state.fotosActuales = SLOTS_BASE.map((s) => ({
         code: s.code,
@@ -1302,11 +1272,11 @@
 
     function agregarSlotExtra() {
       if (!state.modoEdicion) return;
-      const numVar = state.fotosActuales.filter((f) => f.code.startsWith("VAR")).length + 1;
-      const code = numVar === 1 ? "VAR" : `VA${numVar}`;
+      const numExtra = state.fotosActuales.length + 1;
+      const code = `EX${numExtra}`;
       state.fotosActuales.push({
         code,
-        label: `${state.fotosActuales.length + 1}. Extra (${code})`,
+        label: `${numExtra}. Adicional (${code})`,
         fileName: "",
         dataUrl: "",
         lat: null,
@@ -1397,7 +1367,6 @@
           const ctx = canvas.getContext("2d");
           ctx.drawImage(img, 0, 0, w, h);
 
-          // Sello visible abajo a la derecha con Activo, Nomenclatura, GPS y Fecha
           const boxW = Math.min(w * 0.72, 540);
           const boxH = 88;
           const pad = 16;
@@ -1424,7 +1393,6 @@
 
           let jpegDataUrl = canvas.toDataURL("image/jpeg", 0.9);
 
-          // Incrustar metadatos EXIF (Activo + Coordenadas GPS)
           try {
             if (window.piexif) {
               const zeroth = {};
@@ -1464,9 +1432,6 @@
       reader.readAsDataURL(file);
     }
 
-    // =========================================================================
-    // GUARDADO FINAL EN VERDE, SINCRONIZACIÓN Y LIMPIEZA DEL ÁREA DE TRABAJO
-    // =========================================================================
     async function guardarYFijarActivo() {
       if (!state.modoEdicion) return;
       const obj = construirObjetoActual();
@@ -1480,7 +1445,6 @@
         return;
       }
 
-      // 1. Fijar en estado VERDE en local (IndexedDB)
       state.registrosVerdes[obj.activo] = obj;
       delete state.borradoresAmarillos[obj.activo];
       localStorage.removeItem("ft_icssa_activo_abierto");
@@ -1488,16 +1452,12 @@
       await idbSet("registrosVerdes", state.registrosVerdes);
       await idbSet("borradoresAmarillos", state.borradoresAmarillos);
 
-      // 2. Intentar sincronizar en línea con Supabase (o dejar en cola si no hay señal)
       await enviarRegistroASupabase(obj);
 
-      // 3. Actualizar mapa y contadores
       renderizarPinesMapa();
       actualizarContadores();
 
       mostrarToast(`🟢 Activo ${obj.activo} guardado (${obj.fotos.length} fotos)`);
-
-      // 4. Limpiar área de trabajo para el siguiente inmueble (conservando la colonia actual)
       limpiarAreaTrabajoDespuesDeGuardar();
     }
 
@@ -1533,9 +1493,6 @@
       mostrarToast("Área de trabajo limpia para nuevo activo");
     }
 
-    // =========================================================================
-    // BORRADORES AMARILLOS (MODAL PARA RETOMAR)
-    // =========================================================================
     function verBorradoresModal() {
       const lista = document.getElementById("listaBorradores");
       const keys = Object.keys(state.borradoresAmarillos);
@@ -1587,9 +1544,6 @@
       }
     }
 
-    // =========================================================================
-    // MAPA EN VIVO (LEAFLET + ENLACE DIRECTO GOOGLE MAPS)
-    // =========================================================================
     function inicializarMapa() {
       map = L.map("mapContainer").setView([state.gps.lat, state.gps.lng], 15);
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -1662,9 +1616,6 @@
       });
     }
 
-    // =========================================================================
-    // IMPORTAR EXCEL BASE, EXPORTAR EXCEL Y RESPALDO ZIP CON SUBCARPETAS
-    // =========================================================================
     function importarExcelBase(event) {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
@@ -1739,7 +1690,7 @@
       const zip = new JSZip();
 
       registros.forEach((reg) => {
-        const carpeta = (reg.subarea || "General").replace(/[\\/:*?"<>|]/g, "_");
+        const carpeta = (reg.subarea || "General").replace(/[\/:*?"<>|]/g, "_");
         const folder = zip.folder(carpeta);
         (reg.fotos || []).forEach((f) => {
           if (f && f.dataUrl && f.fileName) {
@@ -1758,9 +1709,6 @@
       URL.revokeObjectURL(url);
     }
 
-    // =========================================================================
-    // SINCRONIZACIÓN CON SUPABASE (SEMÁFORO VERDE COMPARTIDO ENTRE COMPAÑEROS)
-    // =========================================================================
     function abrirConfigModal() {
       document.getElementById("supaUrlInput").value = state.supaUrl;
       document.getElementById("supaKeyInput").value = state.supaKey;
@@ -1846,9 +1794,6 @@
       await sincronizarDesdeSupabase();
     }
 
-    // =========================================================================
-    // UTILIDADES UI
-    // =========================================================================
     function actualizarContadores() {
       document.getElementById("statBase").textContent = state.baseActivos.length;
       document.getElementById("statVerdes").textContent = Object.keys(state.registrosVerdes).length;
@@ -1879,7 +1824,6 @@
       }[m]));
     }
 
-    // Auto-restaurar tema y sesión activa
     (function init() {
       const savedTheme = localStorage.getItem("ft_icssa_theme");
       if (savedTheme) document.documentElement.setAttribute("data-theme", savedTheme);
